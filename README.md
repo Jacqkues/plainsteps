@@ -177,6 +177,21 @@ pnpm test                          # builds the package, runs every feature in b
 pnpm --filter react-settings gif   # records assets/red-to-green.gif
 ```
 
+## Business rules, not just widgets
+
+[`examples/react-expenses`](examples/react-expenses) is an expense app with a real policy behind it, in [`policy.ts`](examples/react-expenses/src/policy.ts):
+
+- meals are capped at 25 € per guest, and hotels have a cap per night that depends on the city;
+- mileage is paid by kilometer, at a rate set by the car's fiscal power;
+- foreign currencies are converted at the month's rate, and the 25 € receipt threshold is checked after conversion;
+- an expense can't be dated in the future or more than 90 days back, and a meal on a weekend needs a justification;
+- up to 50 € an expense is approved on its own, above that the manager approves it, and above 1,000 € finance approves it too;
+- nobody approves their own expense, a rejection needs a reason, and finance pays only approved expenses.
+
+[Its features](examples/react-expenses/features) state those rules with the same universal steps, using `Scenario Outline` tables for the rates and caps. One scenario follows an expense from Léa's claim through Marc's approval to Sofia's payment. The suite has 31 scenarios, and every one passes in both modes.
+
+To check that the specs guard the rules and don't just replay the UI, break a rule in `policy.ts` and run the suite. Each of these mutations turned the suite red in both modes: a 30 € meal cap, the receipt threshold checked before conversion, managers allowed to approve their own expenses, the finance step skipped, and the 90-day limit off by one day.
+
 ## Limits
 
 - UI SDK is in beta. plainsteps is tested against `@ui-sdk/core@0.1.0-beta.20`.
