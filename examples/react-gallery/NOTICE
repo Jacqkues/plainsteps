@@ -1,0 +1,4 @@
+Every file in src/demos, src/css and src/log.ts is copied from the examples of UI SDK,
+https://github.com/vercel-labs/ui/tree/main/examples, Copyright Vercel, Inc., licensed under the
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Change: the import of the shared log helper points to ./log.

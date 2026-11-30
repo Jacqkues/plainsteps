@@ -20,8 +20,9 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm --filter react-settings test
+      - run: pnpm --filter react-gallery test
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-results
-          path: examples/react-settings/test-results
+          path: examples/*/test-results

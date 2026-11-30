@@ -1,6 +1,6 @@
 # plainsteps
 
-**One Gherkin step library for every [UI SDK](https://github.com/vercel-labs/ui) component.** Write the spec in plain words and name components by their label. The same `.feature` runs twice: once through UI SDK's agent bridge, the way an AI agent sees your UI, and once in a real browser, the way a person uses it.
+**One Gherkin step library for every [UI SDK](https://github.com/vercel-labs/ui) component.** Every one of the 54 components in UI SDK's examples is covered. Write the spec in plain words and name components by their label. The same `.feature` runs twice: once through UI SDK's agent bridge, the way an AI agent sees your UI, and once in a real browser, the way a person uses it.
 
 ![The UI SDK agent benchmark task as one scenario: red before the feature exists, green after](assets/red-to-green.gif)
 
@@ -22,7 +22,9 @@ This is the task from UI SDK's own [agent benchmark](https://github.com/vercel-l
 
 ## Why it works
 
-UI SDK's agent bridge (`createAgent()`) describes every component by **label, state and actions**, and lets you act on it by name: `act({ steps: [{ ref: "Project name", action: "setValue", args: ["Atlas"] }] })`. Every component speaks this same small language, so a handful of generic steps covers all of them: inputs, selects, switches, menus, tabs, accordions and dialogs.
+Each UI SDK primitive declares which of its API methods an agent may call: `slider: { actions: ["setValue"] }`, `tree: { actions: ["expand", "collapse", "setChecked", …] }`. The agent bridge (`createAgent()`) reads those declarations and describes every component by **label, state and actions**, and `act()` calls them by name: `act({ steps: [{ ref: "Project name", action: "setValue", args: ["Atlas"] }] })`.
+
+plainsteps doesn't reimplement any component. It maps plain sentences onto those declared actions, so one vocabulary covers every component, and it fills the bridge's gaps where a spec needs it (an item's label for its value, a toggle's pressed state, a list's value read as labels).
 
 The bridge also does the tedious part of end-to-end tests for you:
 
@@ -103,25 +105,66 @@ npx bddgen && npx playwright test
 
 ## The steps
 
-Write a component's name as its label. When two components share a label, put the place first: `"Email > Deploy failures"` or `"Notifications > Email > Weekly digest"`. A place can be a tab, a section or any labelled region.
+Write a component's name as its label. When two components share a label, put the place first: `"Email > Deploy failures"` or `"Notifications > Email > Weekly digest"`. A place can be a tab, a section or any labelled region. Every step also has a French version, through Gherkin's `# language: fr`. `steps` exports them all, for documentation or to put in an agent's prompt.
 
-| English                                | Français                                    | Bridge call                                  |
-| -------------------------------------- | ------------------------------------------- | -------------------------------------------- |
-| `I am on "/settings"`                  | `je suis sur "/settings"`                   | navigation                                   |
-| `I type "Atlas" in "Project name"`     | `je saisis "Atlas" dans "Project name"`     | `setValue`                                   |
-| `I choose "Private" in "Visibility"`   | `je choisis "Private" dans "Visibility"`    | `setValue`, by the item's label              |
-| `I check "Weekly digest"`              | `je coche "Weekly digest"`                  | `setChecked(true)`                           |
-| `I uncheck "Weekly digest"`            | `je décoche "Weekly digest"`                | `setChecked(false)`                          |
-| `I press "Save"`                       | `j'appuie sur "Save"`                       | `press`                                      |
-| `I press "Remove" on "Jane Doe"`       | `j'appuie sur "Remove" pour "Jane Doe"`     | `press` on the row, its button or menu item  |
-| `I open "Notifications > Email"`       | `j'ouvre "Notifications > Email"`           | `open`                                       |
-| `"Project name" is "Atlas"`            | `"Project name" vaut "Atlas"`               | `expect`: a value, an item label or row text |
-| `"Weekly digest" is checked`           | `"Weekly digest" est coché`                 | `expect(true)`                               |
-| `"Weekly digest" is not checked`       | `"Weekly digest" n'est pas coché`           | `expect(false)`                              |
-| `"Save" is disabled` / `is enabled`    | `"Save" est désactivé` / `est activé`       | `snapshot().disabled`                        |
-| `I see "Saved"` / `I don't see "Saved"` | `je vois "Saved"` / `je ne vois pas "Saved"` | page text, in both modes                     |
+| Step                                                         | Français                                              | Through the bridge                                |
+| ------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------- |
+| `I am on "/settings"`                                        | `je suis sur "/settings"`                             | navigation                                        |
+| `I type "Atlas" in "Project name"`                           | `je saisis "Atlas" dans "Project name"`               | `setValue`                                        |
+| `I set "Volume" to "40"`                                     | `je règle "Volume" sur "40"`                          | `setValue`: numbers, dates, times, colors         |
+| `I choose "Private" in "Visibility"`                         | `je choisis "Private" dans "Visibility"`              | `setValue`, by the item's label                   |
+| `I also choose "Billing" in "Email me about"`                | `je choisis aussi … dans …`                           | `setValue` with one more item                     |
+| `I choose these in "Email me about":` + a table              | `je choisis ceux-ci dans … :`                         | `setValue` with a list                            |
+| `I set the page of "Pagination" to "4"`                      | `je règle la page de … sur …`                         | `setPage`, `setMonth`, `setLayout`, `setQuery`…   |
+| `I clear "Search"`                                           | `je vide …`                                           | `clear`                                           |
+| `I insert "hello" in "Message"`                              | `j'insère … dans …`                                   | `insert`                                          |
+| `I attach "report.pdf" to "Browse Files"`                    | `je joins … à …`                                      | `addFiles`                                        |
+| `I remove the file "report.pdf" from "Browse Files"`         | `je retire le fichier … de …`                         | `removeFile`                                      |
+| `I check "Weekly digest"` / `I uncheck …`                    | `je coche …` / `je décoche …`                         | `setChecked`                                      |
+| `I check "Olives" in "Toppings"` / `I uncheck … in …`        | `je coche … dans …`                                   | the group's or tree's `setValue` / `setChecked`   |
+| `I check all in …` / `I uncheck all in …`                    | `je coche tout dans …`                                | `setAll`, `selectAll`, `clear`                    |
+| `I expand "src" in "Files"` / `I collapse … in …`            | `je déplie … dans …` / `je replie … dans …`           | `expand`, `collapse`                              |
+| `I expand all in …` / `I collapse all in …`                  | `je déplie tout dans …`                               | `expandAll`, `openAll`, `collapseAll`             |
+| `I press "Save"`                                             | `j'appuie sur "Save"`                                 | `press`, or `setPressed` on a toggle              |
+| `I press "Remove" on "Jane Doe"`                             | `j'appuie sur "Remove" pour "Jane Doe"`               | `press` on a row's button or a menu's item        |
+| `I open "Notifications > Email"` / `I close …`               | `j'ouvre …` / `je ferme …`                            | `open`, `close`, `setOpen`                        |
+| `I go to the next page of "Pagination"`                      | `je vais à la page suivante de …`                     | `next`, `previous`, `first`, `last`               |
+| `I increase "Quantity"` / `I decrease …`                     | `j'augmente …` / `je diminue …`                       | `increment`, `decrement`                          |
+| `I play "Featured"` / `I pause …`                            | `je lance …` / `je mets en pause …`                   | `play`, `pause`                                   |
+| `I call "rotate" on "Photo"` (`with "90"`)                   | `j'appelle … sur …` (`avec …`)                        | any action, as an escape hatch                    |
+| `"Project name" is "Atlas"`                                  | `"Project name" vaut "Atlas"`                         | `expect`, then items' labels for lists            |
+| `"Toppings" includes "Olives"` / `does not include`          | `… contient …` / `ne contient pas …`                  | the value list, by value or label                 |
+| `"Weekly digest" is checked` / `is not checked`              | `… est coché` / `n'est pas coché`                     | `expect(true)` / `expect(false)`                  |
+| `"Bold" is pressed` / `is not pressed`                       | `… est enfoncé`                                       | `snapshot().pressed`                              |
+| `"Share" is open` / `is closed`                              | `… est ouvert` / `est fermé`                          | `open`, or the section in its accordion's value   |
+| `"src" is expanded in "Files"` / `is collapsed in`           | `… est déplié dans …`                                 | `snapshot().expanded`                             |
+| `the page of "Pagination" is "2"`                            | `la page de … vaut …`                                 | any state key in `snapshot()`                     |
+| `"Save" is disabled` / `is enabled`                          | `… est désactivé` / `est activé`                      | `snapshot().disabled`                             |
+| `I see "Saved"` / `I don't see "Saved"`                      | `je vois …` / `je ne vois pas …`                      | page text, in both modes                          |
 
-French works through Gherkin's `# language: fr`. See [`reglages.feature`](examples/react-settings/features/reglages.feature). `stepCatalog` exports every pattern, for documentation or to put in an agent's prompt.
+## Every UI SDK component
+
+[`examples/react-gallery`](examples/react-gallery) puts one of UI SDK's own examples per component on a page of its own, and [its features](examples/react-gallery/features) drive every one: **70 scenarios over 57 pages (54 components and 3 group variants). 69 run green through the bridge and 63 in a real browser.**
+
+| Component                                                    | Bridge | Real browser                                     |
+| ------------------------------------------------------------ | :----: | ------------------------------------------------ |
+| Input, Field, Textarea, Password Input                       |   ✓    | ✓ typing, show/hide                              |
+| Slider, Number Input, Rating, Meter, Progress                |   ✓    | ✓ arrow keys, radios, `aria-valuenow`            |
+| Date Input, Time Input, Date Picker, Calendar, Color Picker  |   ✓    | ✓ segments typed, day cells clicked; months: bridge |
+| Select, Combobox, Autocomplete, Radio, Segmented Control     |   ✓    | ✓                                                |
+| Listbox, Command                                             |   ✓    | ✓ click, Cmd+click, Cmd+A                        |
+| Checkbox, Checkbox Group, Switch, Toggle, Toggle Group, Toolbar |  ✓   | ✓                                                |
+| Tabs, Accordion, Collapsible, Navigation Menu, Pagination, Carousel | ✓ | ✓ carousel autoplay: bridge                      |
+| Dialog, Alert Dialog, Popover, Drawer, Menu, Menubar, Hover Card, Tooltip | ✓ | ✓ drawer snap points: bridge                 |
+| Tree, Waterfall                                              |   ✓    | ✓ arrow keys                                     |
+| File Input, Token Input, Resizable                           |   ✓    | ✓ file chooser, typing, handle keys              |
+| Trigger Menu, OTP Input (redacted), Image Cropper            |   ✓    | bridge only                                      |
+| Avatar, Button, Label, Separator, Scroll Area, Timeline, Progress | ✓   | ✓ read with `I see` or a value                   |
+| Toast                                                        |   —    | ✓ (the demo's trigger is a plain `<button>`)     |
+
+Tag a scenario `@bridge` when it uses a step with no person-level equivalent, and leave it out of the `real` project with `grepInvert: /@bridge/`. A step that has none says so when it runs.
+
+The other way round, tag it `@real` when a person can do it but the bridge can't see the markup, and leave it out of the `bridge` project. The gallery has one: the toast demo opens its toast from a plain `<button>`, which isn't a UI SDK component, so the bridge answers `No component "Create Event" on the page`. Running both modes is how you find these.
 
 ## The example
 
@@ -138,11 +181,11 @@ pnpm --filter react-settings gif   # records assets/red-to-green.gif
 
 - UI SDK is in beta. plainsteps is tested against `@ui-sdk/core@0.1.0-beta.20`.
 - In beta.20, pressing a dialog's button by its text alone (`I press "Remove"`) makes the bridge press `undefined`. To work around it, plainsteps finds the open component that holds the button and names it in the call.
-- In `real` mode, the bridge's lookup is copied with Playwright heuristics: `role="tab"` elements, `aria-expanded` triggers, and rows (`li`, `tr`, `role="row"`). It covers the components UI SDK renders, but it won't be identical on custom markup.
+- In `real` mode, the bridge's behaviour is copied with Playwright and ARIA: roles and accessible names, `aria-expanded`, `aria-pressed`, `aria-valuenow`, arrow keys, the file chooser. It covers the markup UI SDK renders, but it won't be identical on custom markup. A hover card's trigger has no ARIA state, so `is open` reads UI SDK's `data-open` there.
 - `I see` reads the page's text in both modes, because plain text isn't a component.
 
 ## Credits
 
-The example screen is adapted from UI SDK's agent benchmark (Apache 2.0, Vercel). See [NOTICE](examples/react-settings/NOTICE). plainsteps isn't affiliated with Vercel.
+The settings screen is adapted from UI SDK's agent benchmark, and the gallery copies UI SDK's component examples (Apache 2.0, Vercel). See each example's NOTICE. plainsteps isn't affiliated with Vercel.
 
 MIT

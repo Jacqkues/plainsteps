@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "build": "pnpm --filter plainsteps build",
-    "test": "pnpm build && pnpm --filter react-settings test",
+    "test": "pnpm build && pnpm --filter react-settings test && pnpm --filter react-gallery test",
     "typecheck": "pnpm -r typecheck"
   }
 }
