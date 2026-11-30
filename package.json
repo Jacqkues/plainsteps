@@ -1,0 +1,11 @@
+{
+  "name": "plainsteps-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "build": "pnpm --filter plainsteps build",
+    "test": "pnpm build && pnpm --filter react-settings test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

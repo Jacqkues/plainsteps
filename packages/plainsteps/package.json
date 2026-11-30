@@ -1,0 +1,45 @@
+{
+  "name": "plainsteps",
+  "version": "0.1.0",
+  "description": "Universal Gherkin steps for UI SDK apps: address any component by its label, run the same .feature through the agent bridge or a real browser.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "gherkin",
+    "bdd",
+    "playwright",
+    "playwright-bdd",
+    "ui-sdk",
+    "agent",
+    "testing"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./expose": {
+      "types": "./dist/expose.d.ts",
+      "default": "./dist/expose.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.50",
+    "@ui-sdk/core": ">=0.1.0-beta.20",
+    "playwright-bdd": ">=8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.4",
+    "@ui-sdk/core": "0.1.0-beta.20",
+    "playwright-bdd": "^9.2.1",
+    "typescript": "^5.9.0"
+  }
+}

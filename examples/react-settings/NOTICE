@@ -1,0 +1,5 @@
+The settings screen (src/screen.tsx, src/settings.ts, src/styles.css) is adapted from the
+agent benchmark of UI SDK, https://github.com/vercel-labs/ui/tree/main/benchmarks/agent,
+Copyright Vercel, Inc., licensed under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+Changes: a "Settings saved" status after saving, and a VITE_UNFINISHED flag for the demo.
