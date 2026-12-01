@@ -188,9 +188,47 @@ pnpm --filter react-settings gif   # records assets/red-to-green.gif
 - up to 50 € an expense is approved on its own, above that the manager approves it, and above 1,000 € finance approves it too;
 - nobody approves their own expense, a rejection needs a reason, and finance pays only approved expenses.
 
-[Its features](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses/features) state those rules with the same universal steps, using `Scenario Outline` tables for the rates and caps. One scenario follows an expense from Léa's claim through Marc's approval to Sofia's payment. The suite has 31 scenarios, and every one passes in both modes.
+[Its features](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses/features) state those rules with the same universal steps, using `Scenario Outline` tables for the rates and caps. One scenario follows an expense from Léa's claim through Marc's approval to Sofia's payment. The suite has 34 hand-written scenarios, plus 12 generated from the model, and every one passes in both modes.
 
 To check that the specs guard the rules and don't just replay the UI, break a rule in `policy.ts` and run the suite. Each of these mutations turned the suite red in both modes: a 30 € meal cap, the receipt threshold checked before conversion, managers allowed to approve their own expenses, the finance step skipped, and the 90-day limit off by one day.
+
+## Check the app against a TLA+ model
+
+Specs show the paths someone thought of. A TLA+ model states the rules once and lets a model checker try every path. plainsteps works with [everystate](https://github.com/mattzcarey/everystate), a TLA+ model checker written in Rust that is compatible with TLC and needs no Java. It uses the model in three ways.
+
+**1. Check the rules themselves.** [`spec/Expenses.tla`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses/spec/Expenses.tla) models the approval flow of the expense app, with the invariants the business wants: nobody approves or pays their own expense, two different people approve anything above 1,000 €, and every expense that waits has someone allowed to act on it. `everystate -workers auto spec/Expenses.tla` explores all 7.8 million reachable states in about 13 seconds.
+
+The first version of the app had two bugs that its 31 hand-written scenarios missed, and the check found both:
+
+- **Stuck forever.** When Sofia, from finance, claimed more than 1,000 €, Marc approved it and the expense then waited for finance, which is Sofia, who can't approve her own expense.
+- **One person approving twice.** When Marc claimed more than 1,000 €, Sofia approved it as his manager and then again as finance.
+
+The fix adds the CFO, Nadia, as the second approver in those cases, and three scenarios now pin it.
+
+**2. Check every scenario's run against the model.** The app records each step of the model where it takes it, in dev builds:
+
+```ts
+import { observe } from "plainsteps/expose"
+
+observe("Approve", { p: me, i: expense.id }, { exp: modelState(expenses) })
+```
+
+Set `plainstepsModel` in the Playwright config:
+
+```ts
+use: { plainstepsModel: { spec: "spec/Expenses.tla" } }
+```
+
+After each scenario, in both modes, plainsteps checks that the recorded run is a behaviour of the spec, using everystate's `conform`. A scenario whose UI checks pass can still fail on what the model says, and the report gives the exact field:
+
+```
+The run is not a behaviour of Expenses.tla (mismatch).
+Step 2 of the run: Approve {"p":"marc","i":1}
+Closest step the spec allows, Approve("marc",1):
+  exp[1].approvals is ["marc"] in the spec, [] in the app
+```
+
+**3. Generate scenarios from the model.** `simulate()` from `plainsteps/model` draws random behaviours of the spec, and [`scripts/model-features.ts`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses/scripts/model-features.ts) turns each one into Gherkin: the steps a person takes for each action, followed by the status the model expects. CI draws 12 new behaviours on every run, and the seed in the feature's title replays a run.
 
 ## Limits
 

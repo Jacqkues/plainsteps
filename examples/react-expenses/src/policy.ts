@@ -5,13 +5,16 @@ export type Currency = "EUR" | "USD" | "GBP"
 export type City = "paris" | "lyon" | "other"
 export type Power = "3" | "4" | "5" | "6" | "7"
 
-export type Person = { id: string; name: string; role: "employee" | "manager" | "finance"; approver: string }
+export type Person = { id: string; name: string; role: "employee" | "manager" | "finance" | "cfo"; approver: string }
 
 export const people: Person[] = [
   { id: "lea", name: "Léa Martin", role: "employee", approver: "marc" },
   { id: "marc", name: "Marc Dubois", role: "manager", approver: "sofia" },
   { id: "sofia", name: "Sofia Rossi", role: "finance", approver: "marc" },
+  { id: "nadia", name: "Nadia Benali", role: "cfo", approver: "marc" },
 ]
+/** Finance and the CFO see every expense and pay them. */
+export const paysOut = (id: string) => person(id).role === "finance" || person(id).role === "cfo"
 export const person = (id: string) => people.find((p) => p.id === id)!
 
 export const categories: { value: Category; label: string }[] = [
@@ -97,6 +100,8 @@ export type Expense = {
   claimed: number
   reimbursed: number
   status: Status
+  approvals: string[]
+  paidBy?: string
   reason?: string
 }
 
@@ -159,10 +164,14 @@ export function firstStatus(amount: number): Status {
   return amount <= AUTO_APPROVE_UP_TO ? "approved" : "waiting-manager"
 }
 
-/** Who must act on an expense now, if anyone. */
+/**
+ * Who must act on an expense now, if anyone. Finance approves second: Sofia, or the CFO when
+ * Sofia owns the expense or approved it already, so two different people always approve.
+ */
 export function approverOf(expense: Expense): string | null {
   if (expense.status === "waiting-manager") return person(expense.owner).approver
-  if (expense.status === "waiting-finance") return "sofia"
+  if (expense.status === "waiting-finance")
+    return expense.owner === "sofia" || expense.approvals.includes("sofia") ? "nadia" : "sofia"
   return null
 }
 
@@ -174,7 +183,7 @@ export function approve(expense: Expense, by: string): Expense | string {
   if (approverOf(expense) !== by) return `Only ${person(approverOf(expense)!).name} can approve this expense now.`
   const next: Status =
     expense.status === "waiting-manager" && expense.reimbursed > FINANCE_ABOVE ? "waiting-finance" : "approved"
-  return { ...expense, status: next }
+  return { ...expense, status: next, approvals: [...expense.approvals, by] }
 }
 
 export function reject(expense: Expense, by: string, reason: string): Expense | string {
@@ -185,19 +194,17 @@ export function reject(expense: Expense, by: string, reason: string): Expense | 
 }
 
 export function pay(expense: Expense, by: string): Expense | string {
-  if (person(by).role !== "finance") return "Only finance can pay an expense."
+  if (!paysOut(by)) return "Only finance can pay an expense."
+  if (expense.owner === by) return "You can't pay your own expense."
   if (expense.status !== "approved") return "Only an approved expense can be paid."
-  return { ...expense, status: "paid" }
+  return { ...expense, status: "paid", paidBy: by }
 }
 
-export const statusLabel = (expense: Expense) =>
-  ({
-    "waiting-manager": `Waiting for ${person(person(expense.owner).approver).name}`,
-    "waiting-finance": "Waiting for finance",
-    approved: "Approved",
-    rejected: "Rejected",
-    paid: "Paid",
-  })[expense.status]
+export function statusLabel(expense: Expense): string {
+  const approver = approverOf(expense)
+  if (approver) return `Waiting for ${person(approver).name}`
+  return { approved: "Approved", rejected: "Rejected", paid: "Paid" }[expense.status as "approved" | "rejected" | "paid"]
+}
 
 /** What the company owes, approved but not yet paid. */
 export const toPay = (expenses: Expense[]) =>
@@ -205,12 +212,37 @@ export const toPay = (expenses: Expense[]) =>
 
 /** A few expenses already in flight, so the approval scenarios start somewhere real. */
 export const seed: Expense[] = [
-  { id: 1, owner: "lea", description: "Client lunch in Lyon", category: "meal", date: "2026-11-20", claimed: 68, reimbursed: 68, status: "waiting-manager" },
-  { id: 2, owner: "lea", description: "Hotel for the Paris summit", category: "hotel", date: "2026-11-18", claimed: 340, reimbursed: 300, status: "waiting-manager" },
-  { id: 3, owner: "marc", description: "Train Paris–Lyon", category: "train", date: "2026-11-24", claimed: 112, reimbursed: 112, status: "waiting-manager" },
-  { id: 4, owner: "lea", description: "Conference in London", category: "other", date: "2026-11-10", claimed: 1287, reimbursed: 1287, status: "waiting-manager" },
-  { id: 5, owner: "lea", description: "Taxi to the airport", category: "other", date: "2026-11-09", claimed: 42, reimbursed: 42, status: "approved" },
+  { id: 1, owner: "lea", description: "Client lunch in Lyon", category: "meal", date: "2026-11-20", claimed: 68, reimbursed: 68, status: "waiting-manager", approvals: [] },
+  { id: 2, owner: "lea", description: "Hotel for the Paris summit", category: "hotel", date: "2026-11-18", claimed: 340, reimbursed: 300, status: "waiting-manager", approvals: [] },
+  { id: 3, owner: "marc", description: "Train Paris–Lyon", category: "train", date: "2026-11-24", claimed: 112, reimbursed: 112, status: "waiting-manager", approvals: [] },
+  { id: 4, owner: "lea", description: "Conference in London", category: "other", date: "2026-11-10", claimed: 1287, reimbursed: 1287, status: "waiting-manager", approvals: [] },
+  { id: 5, owner: "lea", description: "Taxi to the airport", category: "other", date: "2026-11-09", claimed: 42, reimbursed: 42, status: "approved", approvals: [] },
 ]
 
 /** The app's "today", fixed so the date rules are testable. Overridden with ?today=YYYY-MM-DD. */
 export const today = () => new URLSearchParams(location.search).get("today") ?? "2026-11-30"
+
+// ── The TLA+ model's view (spec/Expenses.tla) ────────────────────────────────
+
+/** The model has seven slots: the five seeded expenses, then two new ones. */
+export const MODEL_SLOTS = 7
+const modelStatus: Record<Status, string> = {
+  "waiting-manager": "waitingManager",
+  "waiting-finance": "waitingFinance",
+  approved: "approved",
+  rejected: "rejected",
+  paid: "paid",
+}
+export const band = (amount: number) => (amount <= AUTO_APPROVE_UP_TO ? "small" : amount <= FINANCE_ABOVE ? "medium" : "large")
+
+/** The expenses as the model's `exp` variable, or null when there are more than the model holds. */
+export function modelState(expenses: Expense[]) {
+  if (expenses.length > MODEL_SLOTS) return null
+  const exp = Array.from({ length: MODEL_SLOTS }, (_, i) => {
+    const e = expenses.find((x) => x.id === i + 1)
+    return e
+      ? { owner: e.owner, band: band(e.reimbursed), status: modelStatus[e.status], approvals: e.approvals, paidBy: e.paidBy ?? "none" }
+      : { owner: "none", band: "none", status: "none", approvals: [], paidBy: "none" }
+  })
+  return { exp }
+}

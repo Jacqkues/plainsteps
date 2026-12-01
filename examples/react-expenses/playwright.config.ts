@@ -12,7 +12,12 @@ const port = 5440
 export default defineConfig<PlainstepsFixtures>({
   testDir,
   reporter: [["list"]],
-  use: { baseURL: `http://localhost:${port}` },
+  fullyParallel: true,
+  use: {
+    baseURL: `http://localhost:${port}`,
+    // Every scenario's run must be a behaviour of the TLA+ model of the approval flow.
+    plainstepsModel: { spec: "spec/Expenses.tla" },
+  },
   // The same .feature files, twice: through the agent bridge, then like a person.
   projects: [
     { name: "bridge", use: { plainstepsMode: "bridge" } },

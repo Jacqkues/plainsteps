@@ -552,6 +552,15 @@ export class RealDriver implements Driver {
   /** A field's value, a slider's, the checked radio, the selected options; or the row it names. */
   async expectValue(label: string, value: string) {
     let target: { el: Locator; role: string }
+    if (!label.includes(">")) {
+      // A row of a list isn't a component. When that's what is on screen, check its text right away
+      // instead of waiting for a component by that name.
+      const component = this.any(label, this.page).filter({ visible: true })
+      const row = this.row(label, this.page).filter({ visible: true })
+      await component.or(row).first().waitFor({ state: "visible", timeout: 1_000 }).catch(() => {})
+      if (!(await component.count()) && (await row.count()) === 1)
+        return expect(row).toContainText(value, { timeout: this.timeout })
+    }
     try {
       target = await this.named(label)
     } catch (missing) {

@@ -205,6 +205,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.3.0
         version: 6.3.0(vite@8.4.0(@types/node@24.19.4))
+      everystate:
+        specifier: 0.4.3
+        version: 0.4.3
       plainsteps:
         specifier: workspace:*
         version: link:../../packages/plainsteps
@@ -318,6 +321,9 @@ importers:
       '@ui-sdk/core':
         specifier: 0.1.0-beta.20
         version: 0.1.0-beta.20
+      everystate:
+        specifier: 0.4.3
+        version: 0.4.3
       playwright-bdd:
         specifier: ^9.2.1
         version: 9.2.1(@playwright/test@1.65.1)
@@ -556,6 +562,11 @@ packages:
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
+
+  everystate@0.4.3:
+    resolution: {integrity: sha512-zG2jpVd194+ZAItfGB7wwMhJmUwHD32QBIZpa1rTS/hBhr1L+Do/69l+g4lu0VyPQ9rz6t4lSMF3G7tt+4SK8g==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
@@ -977,6 +988,8 @@ snapshots:
   detect-libc@2.1.2: {}
 
   emoji-regex@8.0.0: {}
+
+  everystate@0.4.3: {}
 
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:

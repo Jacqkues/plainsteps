@@ -1,7 +1,9 @@
 Feature: Who approves what
 
   Up to 50 € an expense is approved on its own. Above, the employee's manager approves it,
-  and above 1,000 € finance approves it too. Nobody approves their own expense.
+  and above 1,000 € finance approves it too. Nobody approves or pays their own expense, and
+  above 1,000 € two different people approve. The TLA+ model in spec/Expenses.tla checks
+  these rules in every reachable state, and every run below against the model.
 
   Background:
     Given I am on "/"
@@ -70,3 +72,48 @@ Feature: Who approves what
     Then I see "To pay: 42.00 €"
     When I choose "Léa Martin (employee)" in "Signed in as"
     Then "Hotel in Lyon" is "Paid"
+
+  # Found by the model check: Sofia's own expense above 1,000 € waited for Sofia forever.
+  Scenario: Finance's own expense above 1,000 € goes to the CFO
+    When I choose "Sofia Rossi (finance)" in "Signed in as"
+    And I type "Audit trip" in "Description"
+    And I choose "Other" in "Category"
+    And I set "Date" to "2026-11-25"
+    And I set "Amount" to "1200"
+    And I attach "invoice.pdf" to "Attach receipt"
+    And I press "Submit expense"
+    Then I see "Audit trip was sent to Marc Dubois."
+    When I choose "Marc Dubois (manager)" in "Signed in as"
+    And I press "Approve" on "Audit trip"
+    Then "Audit trip" is "Waiting for Nadia Benali"
+    When I choose "Nadia Benali (cfo)" in "Signed in as"
+    And I press "Approve" on "Audit trip"
+    Then "Audit trip" is "Approved"
+
+  # Found by the model check: Sofia approved Marc's expense as his manager, then again as finance.
+  Scenario: Above 1,000 €, the same person never approves twice
+    When I choose "Marc Dubois (manager)" in "Signed in as"
+    And I type "Team offsite" in "Description"
+    And I choose "Other" in "Category"
+    And I set "Date" to "2026-11-25"
+    And I set "Amount" to "1500"
+    And I attach "venue.pdf" to "Attach receipt"
+    And I press "Submit expense"
+    And I choose "Sofia Rossi (finance)" in "Signed in as"
+    And I press "Approve" on "Team offsite"
+    Then "Team offsite" is "Waiting for Nadia Benali"
+    When I press "Approve" on "Team offsite"
+    Then I see "Only Nadia Benali can approve this expense now."
+
+  Scenario: Nobody pays their own expense
+    When I choose "Sofia Rossi (finance)" in "Signed in as"
+    And I type "Parking" in "Description"
+    And I choose "Other" in "Category"
+    And I set "Date" to "2026-11-25"
+    And I set "Amount" to "12"
+    And I press "Submit expense"
+    And I press "Mark as paid" on "Parking"
+    Then I see "You can't pay your own expense."
+    When I choose "Nadia Benali (cfo)" in "Signed in as"
+    And I press "Mark as paid" on "Parking"
+    Then "Parking" is "Paid"

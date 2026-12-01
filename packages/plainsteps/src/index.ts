@@ -2,10 +2,13 @@ import { test as base } from "playwright-bdd"
 import { BridgeDriver } from "./bridge.js"
 import { parseArg, type AllVerb, type Driver, type Mode, type MoveVerb } from "./driver.js"
 import { RealDriver } from "./real.js"
+import { TRACE_GLOBAL } from "./constants.js"
+import { conformance, type Model, type Observation } from "./model.js"
 
 export { BridgeDriver } from "./bridge.js"
 export { RealDriver } from "./real.js"
-export { AGENT_GLOBAL } from "./constants.js"
+export { AGENT_GLOBAL, TRACE_GLOBAL } from "./constants.js"
+export { conformance, simulate, type Model, type Observation, type SimulatedStep } from "./model.js"
 export { NotInRealMode, type AllVerb, type Driver, type Mode, type MoveVerb } from "./driver.js"
 
 export type PlainstepsFixtures = {
@@ -14,6 +17,12 @@ export type PlainstepsFixtures = {
   /** How long a Then step waits for the page to settle, in milliseconds. */
   plainstepsTimeout: number
   plainsteps: Driver
+  /**
+   * A TLA+ model of the app. When set, the run each scenario records with `observe()` must be a
+   * behaviour of the spec, checked with everystate after the scenario.
+   */
+  plainstepsModel: Model | undefined
+  plainstepsConformance: void
 }
 
 const envMode = process.env.PLAINSTEPS_MODE as Mode | undefined
@@ -29,6 +38,22 @@ export const test = base.extend<PlainstepsFixtures>({
         : new BridgeDriver(page, plainstepsTimeout),
     )
   },
+  plainstepsModel: [undefined, { option: true }],
+  plainstepsConformance: [
+    async ({ page, plainstepsModel }, use, testInfo) => {
+      await use()
+      if (!plainstepsModel || page.isClosed()) return
+      const trace = await page
+        .evaluate((name) => (window as unknown as Record<string, Observation[] | undefined>)[name] ?? [], TRACE_GLOBAL)
+        .catch(() => [] as Observation[])
+      await testInfo.attach("model-trace.jsonl", { body: trace.map((o) => JSON.stringify(o)).join("\n"), contentType: "application/jsonl" })
+      // A scenario that failed already says why; the model check speaks for the ones that passed.
+      if (testInfo.status !== testInfo.expectedStatus) return
+      const report = await conformance(plainstepsModel, trace)
+      if (report) throw new Error(report)
+    },
+    { auto: true },
+  ],
 })
 
 type Kind = "Given" | "When" | "Then"

@@ -21,7 +21,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm --filter react-settings test
       - run: pnpm --filter react-gallery test
+      # Every reachable state of the approval model, then the app against it: the generated
+      # behaviours change with each run, and the seed in the feature's title repeats one.
+      - run: pnpm --filter react-expenses model:check
       - run: pnpm --filter react-expenses test
+        env:
+          MODEL_SEED: ${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

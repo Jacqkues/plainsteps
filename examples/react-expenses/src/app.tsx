@@ -16,9 +16,11 @@ import { NumberInput, NumberInputControl, NumberInputGroup } from "@ui-sdk/react
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio"
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@ui-sdk/react/select"
 import { Textarea } from "@ui-sdk/react/textarea"
+import { observe } from "plainsteps/expose"
 import * as React from "react"
 import {
   approve,
+  band,
   cap,
   categories,
   cities,
@@ -29,6 +31,7 @@ import {
   firstStatus,
   isWeekend,
   pay,
+  paysOut,
   people,
   person,
   powers,
@@ -40,9 +43,16 @@ import {
   statusLabel,
   today,
   toPay,
+  modelState,
   type Draft,
   type Expense,
 } from "./policy"
+
+/** Records a step of spec/Expenses.tla for plainsteps to check, in dev builds only. */
+function record(action: string | null, params: Record<string, unknown> | undefined, expenses: Expense[]) {
+  const state = modelState(expenses)
+  if (import.meta.env.DEV && state) observe(action, params, state)
+}
 
 type Item = { value: string; label: string }
 
@@ -85,6 +95,7 @@ export function App() {
   const [formKey, setFormKey] = React.useState(0)
   const [tried, setTried] = React.useState(false)
   const [expenses, setExpenses] = React.useState<Expense[]>(seed)
+  React.useEffect(() => record(null, undefined, seed), [])
   const [notice, setNotice] = React.useState<string | null>(null)
   const [rejecting, setRejecting] = React.useState<Expense | null>(null)
   const [reason, setReason] = React.useState("")
@@ -97,9 +108,11 @@ export function App() {
   const refund = reimbursed(draft)
   const limit = cap(draft)
 
-  const replace = (result: Expense | string, done: (e: Expense) => string) => {
+  const replace = (action: string, result: Expense | string, done: (e: Expense) => string) => {
     if (typeof result === "string") return setNotice(result)
-    setExpenses((all) => all.map((e) => (e.id === result.id ? result : e)))
+    const next = expenses.map((e) => (e.id === result.id ? result : e))
+    setExpenses(next)
+    record(action, { p: me, i: result.id }, next)
     setNotice(done(result))
   }
 
@@ -115,8 +128,11 @@ export function App() {
       claimed: value,
       reimbursed: refund,
       status: firstStatus(refund),
+      approvals: [],
     }
-    setExpenses((all) => [expense, ...all])
+    const next = [expense, ...expenses]
+    setExpenses(next)
+    record("Submit", { p: me, i: expense.id, b: band(refund) }, next)
     setNotice(
       expense.status === "approved"
         ? `${expense.description} was approved automatically.`
@@ -129,10 +145,10 @@ export function App() {
 
   const onAction = (expense: Expense, action: string) => {
     if (action === "approve")
-      replace(approve(expense, me), (e) =>
+      replace("Approve", approve(expense, me), (e) =>
         e.status === "approved" ? `${e.description} is approved.` : `${e.description} now waits for finance.`,
       )
-    if (action === "pay") replace(pay(expense, me), (e) => `${e.description} is paid.`)
+    if (action === "pay") replace("Pay", pay(expense, me), (e) => `${e.description} is paid.`)
     if (action === "reject") {
       setReason("")
       setRejectError(null)
@@ -141,7 +157,7 @@ export function App() {
   }
 
   const visible = expenses.filter(
-    (e) => e.owner === me || person(me).role === "finance" || person(e.owner).approver === me,
+    (e) => e.owner === me || paysOut(me) || person(e.owner).approver === me,
   )
   const mealOnWeekend = draft.category === "meal" && draft.date !== null && isWeekend(draft.date)
 
@@ -253,7 +269,7 @@ export function App() {
 
         <section className="screen" aria-label="Expenses">
           <h2>{person(me).role === "employee" ? "My expenses" : "Expenses"}</h2>
-          {person(me).role === "finance" && <p>To pay: {euros(toPay(expenses))}</p>}
+          {paysOut(me) && <p>To pay: {euros(toPay(expenses))}</p>}
           <ul className="list">
             {visible.map((e) => (
               <li key={e.id} className="row">
@@ -307,7 +323,7 @@ export function App() {
                 const result = reject(rejecting, me, reason)
                 if (typeof result === "string" && result.startsWith("A reason")) return setRejectError(result)
                 setRejecting(null)
-                replace(result, (e) => `${e.description} is rejected.`)
+                replace("Reject", result, (e) => `${e.description} is rejected.`)
               }}
             >
               Confirm rejection
