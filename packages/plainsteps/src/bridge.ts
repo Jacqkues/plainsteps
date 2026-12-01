@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { AGENT_GLOBAL } from "./constants.js"
-import { camel, formatValue, parseArg, seen, splitPath, type AllVerb, type Driver, type MoveVerb } from "./driver.js"
+import { camel, formatValue, parseArg, seen, settle, splitPath, type AllVerb, type Driver, type MoveVerb } from "./driver.js"
 
 type Step = { ref: string; action: string; args?: unknown[] }
 type Item = { value: string; label: string }
@@ -55,6 +55,8 @@ export class BridgeDriver implements Driver {
       { name: AGENT_GLOBAL, steps },
     )
     if (!result.ok) throw new Error(`agent bridge: ${result.message ?? "step failed"}`)
+    // The bridge returns once the state changed, while the old panel may still be on screen.
+    await settle(this.page)
   }
 
   private one(ref: string, action: string, ...args: unknown[]) {

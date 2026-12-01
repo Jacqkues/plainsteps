@@ -22,6 +22,7 @@ jobs:
       - run: pnpm --filter react-settings test
       # plainsteps checks itself: random behaviours of TLA+ models of UI SDK components, run in
       # both modes, with the bridge's snapshot checked against the model after every step.
+      - run: pnpm --filter plainsteps model:check
       - run: pnpm --filter react-gallery model:check
       - run: pnpm --filter react-gallery test
         env:

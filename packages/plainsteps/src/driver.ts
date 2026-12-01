@@ -42,6 +42,24 @@ export interface Driver {
 
 export type Mode = "bridge" | "real"
 
+/**
+ * Waits for the transitions a step started to end, so the next Then reads the settled page.
+ * UI SDK marks them with data-starting-style and data-ending-style, possibly a frame after React
+ * commits: wait for a frame first, or the page can look settled before the transition begins.
+ * Both drivers run it after every action. spec/RealStep.tla checks this protocol.
+ */
+export async function settle(page: Page) {
+  await page
+    .evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    .catch(() => {})
+  await page
+    .waitForFunction(() => !document.querySelector("[data-starting-style], [data-ending-style]"), null, {
+      timeout: 2_000,
+      polling: "raf",
+    })
+    .catch(() => {})
+}
+
 /** What "I see" looks for: visible text, or an image by its alternative text. Both modes share it. */
 export function seen(page: Page, text: string): Locator {
   return page.getByText(text, { exact: false }).or(page.getByRole("img", { name: text })).first()

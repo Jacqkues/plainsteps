@@ -13,6 +13,17 @@ const names = Object.keys(demos).map((file) => file.slice("./demos/".length, -".
 
 if (import.meta.env.DEV) exposeAgent()
 
+// ?slow gives panels and popups the 400 ms transitions a real app has, to test steps against them.
+if (new URLSearchParams(location.search).has("slow")) {
+  const style = document.createElement("style")
+  style.textContent = `
+    [role="tabpanel"], [role="dialog"], [data-slot="accordion-panel"], [data-accordion-panel] {
+      transition: opacity 400ms;
+    }
+    [data-starting-style], [data-ending-style] { opacity: 0; }`
+  document.head.append(style)
+}
+
 function App() {
   const [name, setName] = React.useState(() => location.hash.slice(1))
   React.useEffect(() => {

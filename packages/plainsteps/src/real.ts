@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test"
-import { NotInRealMode, seen, splitPath, type AllVerb, type Driver, type MoveVerb } from "./driver.js"
+import { NotInRealMode, seen, settle, splitPath, type AllVerb, type Driver, type MoveVerb } from "./driver.js"
 
 const exact = (name: string) => ({ name, exact: true })
 const text = async (el: Locator) => ((await el.textContent()) ?? "").trim()
@@ -31,13 +31,8 @@ export class RealDriver implements Driver {
    * Waits for open and close transitions to end. While one runs, the old panel is still on screen
    * (inert, with data-ending-style) and the new one is not yet: looking then finds the wrong one.
    */
-  private async settle() {
-    await this.page
-      .waitForFunction(() => !document.querySelector("[data-starting-style], [data-ending-style]"), null, {
-        timeout: 2_000,
-        polling: "raf",
-      })
-      .catch(() => {})
+  private settle() {
+    return settle(this.page)
   }
 
   /** Clicks like a person, then lets the transition it started finish. */

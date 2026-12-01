@@ -209,7 +209,14 @@ The first run found two bugs in plainsteps that the hand-written scenarios had h
 - **Bridge mode.** `"Share" is open` failed once the dialog was open. The driver now remembers every name a component had during the scenario.
 - **Real mode.** The same check also failed, because a modal dialog hides its trigger from the accessibility tree. The driver now follows the trigger's `aria-controls` to the dialog.
 
-CI draws new behaviours on every run, and the seed in each feature's title replays a run.
+CI draws new behaviours on every run, and the seed in each feature's title replays a run. Every other behaviour runs with `?slow`, which gives panels the 400 ms transitions of a real app.
+
+plainsteps also has a model of its own: [`packages/plainsteps/spec/RealStep.tla`](https://github.com/Jacqkues/plainsteps/tree/main/packages/plainsteps/spec/RealStep.tla). It models how a When step and the following Then step run while the page animates. UI SDK keeps a leaving panel on screen with `data-ending-style` and may set that attribute a frame after React commits. The invariant is that a Then gives the verdict of the settled page: it never passes on a panel that is leaving. The model found two ways it could:
+
+- **The bridge driver didn't wait for transitions.** On an animated page, `When I press "Password"` then `Then I see "Update your name"` passed even though the Account tab was leaving. This was reproduced in a browser three times out of three.
+- **`settle()` could return before a transition began**, in either mode, because the attributes arrive a frame late.
+
+Both drivers now run the same `settle()` after every action, and it waits for a frame first. The model passes only with both fixes. [`stale-screen.feature`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery/features/stale-screen.feature) keeps the cases as `@fail` scenarios, so the suite turns red if a stale Then ever passes again.
 
 ## Check the app against a TLA+ model
 

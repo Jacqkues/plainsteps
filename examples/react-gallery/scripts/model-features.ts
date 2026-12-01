@@ -28,7 +28,8 @@ for (const model of models) {
     [
       `  ${model.tag}`,
       `  Scenario: ${name}, behaviour ${n + 1}: ${steps.map((s) => `${s.action}(${s.args.join(", ")})`).join(", ")}`,
-      `    Given I am on "${model.page}"`,
+      // Every other behaviour runs with 400 ms transitions, as a real app animates.
+      `    Given I am on "${n % 2 ? model.page.replace("/#", "/?slow#") : model.page}"`,
       ...steps.flatMap((step) => [
         `    When ${whenStep(step.action, step.args)}`,
         ...model.then(state(step.state)).map((t, i) => `    ${i ? "And" : "Then"} ${t}`),
