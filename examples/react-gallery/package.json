@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5430 --strictPort",
-    "test": "bddgen && playwright test",
+    "model:check": "for m in models/*.tla; do everystate $m || exit 1; done",
+    "model:features": "node scripts/model-features.ts 6 ${MODEL_SEED:-1}",
+    "test": "pnpm model:features && bddgen && playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -20,6 +22,7 @@
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^6.3.0",
+    "everystate": "0.4.3",
     "plainsteps": "workspace:*",
     "playwright-bdd": "^9.2.1",
     "typescript": "^5.9.3",

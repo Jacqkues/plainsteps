@@ -192,6 +192,25 @@ pnpm --filter react-settings gif   # records assets/red-to-green.gif
 
 To check that the specs guard the rules and don't just replay the UI, break a rule in `policy.ts` and run the suite. Each of these mutations turned the suite red in both modes: a 30 € meal cap, the receipt threshold checked before conversion, managers allowed to approve their own expenses, the finance step skipped, and the 90-day limit off by one day.
 
+## How plainsteps checks itself
+
+The hard part of plainsteps is that each step does the same thing in both modes. In bridge mode it goes through the agent bridge, and in real mode it goes through ARIA, the keyboard and the mouse. Hand-written scenarios only cover the sequences someone thought of, so plainsteps also tests itself against TLA+ models of UI SDK components.
+
+[`examples/react-gallery/models`](examples/react-gallery/models) holds small models of the dialog, the accordion, the tabs and the toggle group, at 15 to 25 lines each. Their actions are the driver's methods, called with the step's arguments: `Open("Share")` is `When I open "Share"`. For each model, [`scripts/model-features.ts`](examples/react-gallery/scripts/model-features.ts) draws random behaviours with [everystate](https://github.com/mattzcarey/everystate). Each action becomes its When step, followed by the Then steps of the state the model expects. Each scenario runs in both modes, and after every step plainsteps reads the component from the bridge's snapshot and checks it against the model. The app needs nothing for this:
+
+```ts
+plainstepsModel: [
+  { tag: "@model:Dialog", spec: "models/Dialog.tla", observe: { component: "dialog", vars: { open: "open" } } },
+]
+```
+
+The first run found two bugs in plainsteps that the hand-written scenarios had hidden. A dialog is named by its trigger while it is closed and by its title while it is open, and the old gallery scenario worked around that without anyone noticing.
+
+- **Bridge mode.** `"Share" is open` failed once the dialog was open. The driver now remembers every name a component had during the scenario.
+- **Real mode.** The same check also failed, because a modal dialog hides its trigger from the accessibility tree. The driver now follows the trigger's `aria-controls` to the dialog.
+
+CI draws new behaviours on every run, and the seed in each feature's title replays a run.
+
 ## Check the app against a TLA+ model
 
 Specs show the paths someone thought of. A TLA+ model states the rules once and lets a model checker try every path. plainsteps works with [everystate](https://github.com/mattzcarey/everystate), a TLA+ model checker written in Rust that is compatible with TLC and needs no Java. It uses the model in three ways.

@@ -6,9 +6,10 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "strict": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "steps", "playwright.config.ts", "vite.config.ts"]
+  "include": ["src", "steps", "playwright.config.ts", "vite.config.ts", "models", "scripts"]
 }

@@ -1,14 +1,15 @@
+import type { Page } from "@playwright/test"
 import { test as base } from "playwright-bdd"
 import { BridgeDriver } from "./bridge.js"
 import { parseArg, type AllVerb, type Driver, type Mode, type MoveVerb } from "./driver.js"
 import { RealDriver } from "./real.js"
-import { TRACE_GLOBAL } from "./constants.js"
-import { conformance, type Model, type Observation } from "./model.js"
+import { AGENT_GLOBAL, TRACE_GLOBAL } from "./constants.js"
+import { ACTIONS, conformance, type Model, type Observation } from "./model.js"
 
 export { BridgeDriver } from "./bridge.js"
 export { RealDriver } from "./real.js"
 export { AGENT_GLOBAL, TRACE_GLOBAL } from "./constants.js"
-export { conformance, simulate, type Model, type Observation, type SimulatedStep } from "./model.js"
+export { conformance, simulate, whenStep, type Model, type Observation, type SimulatedStep } from "./model.js"
 export { NotInRealMode, type AllVerb, type Driver, type Mode, type MoveVerb } from "./driver.js"
 
 export type PlainstepsFixtures = {
@@ -18,11 +19,14 @@ export type PlainstepsFixtures = {
   plainstepsTimeout: number
   plainsteps: Driver
   /**
-   * A TLA+ model of the app. When set, the run each scenario records with `observe()` must be a
-   * behaviour of the spec, checked with everystate after the scenario.
+   * TLA+ models of the app or of its components. A scenario's run must be a behaviour of each model
+   * that applies to it, checked with everystate after the scenario. The run is what the app records
+   * with `observe()`, or for a model with `observe`, what plainsteps records itself.
    */
-  plainstepsModel: Model | undefined
+  plainstepsModel: Model | Model[] | undefined
   plainstepsConformance: void
+  /** @internal The models that apply to this scenario, and the steps plainsteps recorded for them. */
+  plainstepsRun: { model: Model; trace: Observation[] }[]
 }
 
 const envMode = process.env.PLAINSTEPS_MODE as Mode | undefined
@@ -31,30 +35,77 @@ const envMode = process.env.PLAINSTEPS_MODE as Mode | undefined
 export const test = base.extend<PlainstepsFixtures>({
   plainstepsMode: [envMode ?? "bridge", { option: true }],
   plainstepsTimeout: [5_000, { option: true }],
-  plainsteps: async ({ page, plainstepsMode, plainstepsTimeout }, use) => {
-    await use(
-      plainstepsMode === "real"
-        ? new RealDriver(page, plainstepsTimeout)
-        : new BridgeDriver(page, plainstepsTimeout),
-    )
-  },
   plainstepsModel: [undefined, { option: true }],
+  plainstepsRun: async ({ plainstepsModel }, use, testInfo) => {
+    const models = plainstepsModel ? [plainstepsModel].flat() : []
+    const applies = (m: Model) => !m.tag || testInfo.tags.includes(m.tag)
+    await use(models.filter(applies).map((model) => ({ model, trace: [] })))
+  },
+  plainsteps: async ({ page, plainstepsMode, plainstepsTimeout, plainstepsRun }, use) => {
+    const driver: Driver =
+      plainstepsMode === "real" ? new RealDriver(page, plainstepsTimeout) : new BridgeDriver(page, plainstepsTimeout)
+    const recorded = plainstepsRun.filter((run) => run.model.observe)
+    await use(recorded.length ? recording(driver, page, recorded) : driver)
+  },
   plainstepsConformance: [
-    async ({ page, plainstepsModel }, use, testInfo) => {
+    async ({ page, plainstepsRun }, use, testInfo) => {
       await use()
-      if (!plainstepsModel || page.isClosed()) return
-      const trace = await page
-        .evaluate((name) => (window as unknown as Record<string, Observation[] | undefined>)[name] ?? [], TRACE_GLOBAL)
-        .catch(() => [] as Observation[])
-      await testInfo.attach("model-trace.jsonl", { body: trace.map((o) => JSON.stringify(o)).join("\n"), contentType: "application/jsonl" })
-      // A scenario that failed already says why; the model check speaks for the ones that passed.
-      if (testInfo.status !== testInfo.expectedStatus) return
-      const report = await conformance(plainstepsModel, trace)
-      if (report) throw new Error(report)
+      if (!plainstepsRun.length) return
+      const fromApp = page.isClosed()
+        ? []
+        : await page
+            .evaluate((name) => (window as unknown as Record<string, Observation[] | undefined>)[name] ?? [], TRACE_GLOBAL)
+            .catch(() => [] as Observation[])
+      for (const run of plainstepsRun) {
+        const trace = run.model.observe ? run.trace : fromApp
+        const name = run.model.spec.split("/").pop()
+        await testInfo.attach(`${name}.trace.jsonl`, { body: trace.map((o) => JSON.stringify(o)).join("\n"), contentType: "application/jsonl" })
+        // A scenario that failed already says why; the model check speaks for the ones that passed.
+        if (testInfo.status !== testInfo.expectedStatus) return
+        const report = await conformance(run.model, trace)
+        if (report) throw new Error(report)
+      }
     },
     { auto: true },
   ],
 })
+
+/** The driver, recording each action and the component's state after it, as the models name them. */
+function recording(driver: Driver, page: Page, runs: { model: Model; trace: Observation[] }[]): Driver {
+  const observe = async () => {
+    for (const run of runs) {
+      const { component, vars } = run.model.observe!
+      const state = await page.evaluate(
+        ({ agentName, component, vars }) => {
+          const agent = (window as unknown as Record<string, { snapshot(): Record<string, unknown>[] } | undefined>)[agentName]
+          const entry = agent
+            ?.snapshot()
+            .find((c) => !c.offPage && (c.label === component || c.component === component))
+          if (!entry) return null
+          return Object.fromEntries(Object.entries(vars).map(([name, key]) => [name, entry[key]]))
+        },
+        { agentName: AGENT_GLOBAL, component, vars },
+      )
+      if (!state) throw new Error(`plainsteps: no component "${component}" in the bridge's snapshot to check ${run.model.spec} against.`)
+      run.trace.push(run.trace.length ? { ...pending!, state } : { state })
+    }
+    pending = undefined
+  }
+  let pending: Observation | undefined
+  return new Proxy(driver, {
+    get(target, key, receiver) {
+      const value = Reflect.get(target, key, receiver)
+      if (typeof value !== "function" || typeof key !== "string") return value
+      if (key !== "goto" && !ACTIONS.includes(key)) return value.bind(target)
+      return async (...args: unknown[]) => {
+        await value.apply(target, args)
+        if (key === "goto") for (const run of runs) run.trace.length = 0
+        else pending = { action: key[0].toUpperCase() + key.slice(1), params: args }
+        await observe()
+      }
+    },
+  })
+}
 
 type Kind = "Given" | "When" | "Then"
 type Run = (d: Driver, ...args: any[]) => Promise<void>

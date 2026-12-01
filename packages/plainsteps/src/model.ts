@@ -8,6 +8,16 @@ import { basename, dirname, join, resolve } from "node:path"
 export type Model = {
   /** Path to the root .tla module. Other .tla files next to it are loaded too. */
   spec: string
+  /** Checks only the scenarios with this tag, like "@model:Dialog". Without it, every scenario. */
+  tag?: string
+  /**
+   * Lets plainsteps record the run itself, with no `observe()` in the app: after `I am on` and
+   * after every When step, it reads the component named `component` (its label, or its kind like
+   * "accordion") from the bridge's snapshot, and `vars` maps each spec variable to a snapshot key.
+   * The spec's actions are then the driver's methods with their arguments: `When I open "Share"`
+   * is `Open("Share")`, `When I choose "B" in "A"` is `Choose("A", "B")`.
+   */
+  observe?: { component: string; vars: Record<string, string> }
   /** Path to the .cfg. Default: the spec's path with .cfg. */
   config?: string
   /** Steps of the model the app doesn't record, allowed before each observation (default 0). */
@@ -110,3 +120,38 @@ function parseTrace(text: string): SimulatedStep[] {
   }
   return steps
 }
+
+/** The When step that performs a model action named after a driver method. */
+export function whenStep(action: string, args: unknown[]): string {
+  const [a, b, c] = args.map(String)
+  const steps: Record<string, () => string> = {
+    Type: () => `I type "${b}" in "${a}"`,
+    Choose: () => `I choose "${b}" in "${a}"`,
+    ChooseAlso: () => `I also choose "${b}" in "${a}"`,
+    Clear: () => `I clear "${a}"`,
+    Insert: () => `I insert "${b}" in "${a}"`,
+    Attach: () => `I attach "${b}" to "${a}"`,
+    Detach: () => `I remove the file "${b}" from "${a}"`,
+    SetChecked: () => (args[1] ? `I check "${a}"` : `I uncheck "${a}"`),
+    CheckItem: () => (args[2] ? `I check "${b}" in "${a}"` : `I uncheck "${b}" in "${a}"`),
+    All: () => `I ${b} all in "${a}"`,
+    ExpandItem: () => (args[2] ? `I expand "${b}" in "${a}"` : `I collapse "${b}" in "${a}"`),
+    Press: () => `I press "${a}"`,
+    PressOn: () => `I press "${b}" on "${a}"`,
+    Open: () => `I open "${a}"`,
+    Close: () => `I close "${a}"`,
+    Move: () =>
+      ({ increment: `I increase "${a}"`, decrement: `I decrease "${a}"`, play: `I play "${a}"`, pause: `I pause "${a}"` })[b] ??
+      `I go to the ${b} one of "${a}"`,
+  }
+  const step = steps[action]
+  if (!step) throw new Error(`plainsteps: no step for the model action ${action}. Name actions after the driver's methods.`)
+  void c
+  return step()
+}
+
+/** Driver methods that change the page. Their calls are the model's actions. */
+export const ACTIONS = [
+  "type", "choose", "chooseMany", "chooseAlso", "setProperty", "clear", "insert", "attach", "detach",
+  "setChecked", "checkItem", "all", "expandItem", "press", "pressOn", "open", "close", "move", "call",
+]

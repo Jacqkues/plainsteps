@@ -45,6 +45,8 @@ export class BridgeDriver implements Driver {
   // ── Talking to the bridge ─────────────────────────────────────────────────
 
   private async act(steps: Step[]) {
+    // Learn the names on screen before they change: a dialog's trigger is its name until it opens.
+    await this.components()
     const result = await this.page.evaluate(
       async ({ name, steps }) => {
         const { ok, error } = await (window as any)[name].act({ steps })
@@ -60,7 +62,25 @@ export class BridgeDriver implements Driver {
   }
 
   /** The page's components, including what sits behind closed tabs and sections. */
+  /**
+   * Every name each component has had in this scenario. A dialog is labelled by its trigger while
+   * closed and by its title while open, and a person calls it by either, in any state.
+   */
+  private names = new Map<string, string | null>()
+
   private async components(closed = false): Promise<Component[]> {
+    const found = await this.fetchComponents(closed)
+    for (const c of found) {
+      if (!c.label || !c.ref || c.offPage || c.component === "closed") continue
+      const key = normalize(c.label)
+      const known = this.names.get(key)
+      // Two components that shared a name make it ambiguous: forget it rather than guess.
+      this.names.set(key, known === undefined || known === c.ref ? c.ref : null)
+    }
+    return found
+  }
+
+  private async fetchComponents(closed: boolean): Promise<Component[]> {
     return this.page.evaluate(
       async ({ name, closed }) => {
         const agent = (window as any)[name]
@@ -88,6 +108,12 @@ export class BridgeDriver implements Driver {
       const unique = [...new Map(found.map((c) => [c.ref, c])).values()]
       if (unique.length === 1) return unique[0]
       if (unique.length > 1) return null
+    }
+    // A name the component had earlier in the scenario, like a dialog's trigger once it is open.
+    const ref = this.names.get(normalize(target))
+    if (ref && !places.length) {
+      const earlier = (await this.components()).find((c) => c.ref === ref && !c.offPage)
+      if (earlier) return earlier
     }
     // No label fits: the bridge then takes the component's kind, such as "accordion" or "slider".
     const kind = (await this.components()).filter((c) => !c.offPage && same(c.component, target))

@@ -20,7 +20,12 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm --filter react-settings test
+      # plainsteps checks itself: random behaviours of TLA+ models of UI SDK components, run in
+      # both modes, with the bridge's snapshot checked against the model after every step.
+      - run: pnpm --filter react-gallery model:check
       - run: pnpm --filter react-gallery test
+        env:
+          MODEL_SEED: ${{ github.run_number }}
       # Every reachable state of the approval model, then the app against it: the generated
       # behaviours change with each run, and the seed in the feature's title repeats one.
       - run: pnpm --filter react-expenses model:check

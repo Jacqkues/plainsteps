@@ -625,8 +625,13 @@ export class RealDriver implements Driver {
           .filter({ has: this.page.getByText(name, { exact: true }) })
           .or(this.page.getByRole("button", exact(name)).or(this.page.getByRole("link", exact(name))).or(this.page.getByRole("textbox", exact(name))))
           .filter({ visible: true })
-        for (const t of await trigger.all()) {
+        // A modal dialog hides the rest of the page from the accessibility tree, its trigger too:
+        // a person still calls the dialog by the button that opened it.
+        const hidden = this.page.getByRole("button", { ...exact(name), includeHidden: true }).filter({ visible: true })
+        for (const t of [...(await trigger.all()), ...(await hidden.all())]) {
           if ((await t.getAttribute("aria-expanded")) === "true") return true
+          const controls = await t.getAttribute("aria-controls")
+          if (controls && (await this.page.locator(`[id="${controls}"]`).filter({ visible: true }).count())) return true
           // A hover card's trigger has no aria-expanded; UI SDK marks it data-open while it shows.
           if ((await t.getAttribute("aria-haspopup")) === null && (await t.getAttribute("data-open")) !== null) return true
         }
