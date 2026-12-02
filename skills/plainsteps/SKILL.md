@@ -1,11 +1,11 @@
 ---
 name: plainsteps
-description: Write and run Gherkin specs for apps built with UI SDK, using plainsteps' universal steps, in both the agent-bridge and real-browser modes. Use when adding or changing a feature in a UI SDK app (React, Vue, Svelte, Solid or Web Components), when asked for acceptance tests, BDD scenarios or .feature files, when a plainsteps scenario fails, or when setting plainsteps up in a project.
+description: Write and run Gherkin specs for apps built with UI SDK, its components or ones built from its behaviors with definePrimitive, using plainsteps' universal steps, in both the agent-bridge and real-browser modes. Use when adding or changing a feature in a UI SDK app (React, Vue, Svelte, Solid or Web Components), when asked for acceptance tests, BDD scenarios or .feature files, when a plainsteps scenario fails, or when setting plainsteps up in a project.
 ---
 
 # plainsteps
 
-plainsteps is a library of Gherkin steps for apps built with [UI SDK](https://github.com/vercel-labs/ui). A spec names components by their label and says what a person does and sees. The same `.feature` runs in two modes:
+plainsteps is a library of Gherkin steps for apps built with [UI SDK](https://github.com/vercel-labs/ui): UI SDK's components, and the ones an app builds from its behaviors with `definePrimitive`. A spec names components by their label and says what a person does and sees. The same `.feature` runs in two modes:
 
 - `bridge`: through UI SDK's agent bridge, the way an AI agent drives the UI.
 - `real`: in a real browser, with clicks, keys and accessible names, the way a person does.

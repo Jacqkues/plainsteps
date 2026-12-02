@@ -1,6 +1,6 @@
 # plainsteps
 
-**Gherkin steps for every [UI SDK](https://github.com/vercel-labs/ui) component.** Write the spec in plain words and name components by their label. The same `.feature` runs twice: through UI SDK's agent bridge, the way an AI agent sees your UI, and in a real browser, the way a person uses it.
+**Gherkin steps for anything built with [UI SDK](https://github.com/vercel-labs/ui): its components, and the ones your app builds from its behaviors.** Write the spec in plain words and name components by their label. The same `.feature` runs twice: through UI SDK's agent bridge, the way an AI agent sees your UI, and in a real browser, the way a person uses it.
 
 ![The UI SDK agent benchmark task as one scenario: red before the feature exists, green after](https://raw.githubusercontent.com/Jacqkues/plainsteps/main/assets/red-to-green.gif)
 
@@ -22,7 +22,7 @@ This is the task from UI SDK's own [agent benchmark](https://github.com/vercel-l
 
 ## How it works
 
-Every UI SDK component declares the actions an agent may call, and the agent bridge describes each one by its label, its state and those actions. plainsteps maps plain sentences onto them, so one vocabulary covers every component, including the ones your app builds itself with `definePrimitive`.
+UI SDK is a library of behaviors: roving focus, selection, popups, typeahead and more. Its own components are built from them, and so are the ones your app builds with `definePrimitive`. Every component declares the actions an agent may call, and the agent bridge describes each one by its label, its state and those actions. plainsteps keeps no list of components: it maps plain sentences onto what each one declares, so one vocabulary covers UI SDK's components and yours alike.
 
 | Mode               | Drives the page with                          | It proves                                       |
 | ------------------ | --------------------------------------------- | ----------------------------------------------- |
@@ -126,9 +126,9 @@ Name a component by its label. When two share a label, put the place first: `"Em
 
 Tag a scenario `@bridge` when a person can't do it on that screen, `@real` when the bridge can't see the markup (a plain `<button>`), and run both modes to find these.
 
-## Your own components
+## Components built from UI SDK's behaviors
 
-A component built with `definePrimitive` works with the same steps. Through the bridge, a step takes the action the component declares for it: `I choose` calls a mood picker's `pick`, `I increase` a counter's `add`. In a real browser, plainsteps finds the component with UI SDK's `elementOf` and reaches the state the step asks for by clicking and pressing keys on its parts, reading the state after each move. Writing specs for four such components found two bugs the bridge alone missed. See [docs/components.md](https://github.com/Jacqkues/plainsteps/blob/main/docs/components.md).
+A component your app builds with `definePrimitive` works with the same steps as UI SDK's own. Through the bridge, a step takes the action the component declares for it: `I choose` calls a mood picker's `pick`, `I increase` a counter's `add`. In a real browser, plainsteps finds the component with UI SDK's `elementOf` and reaches the state the step asks for by clicking and pressing keys on its parts, reading the state after each move. Writing specs for four such components found two bugs the bridge alone missed. See [docs/components.md](https://github.com/Jacqkues/plainsteps/blob/main/docs/components.md).
 
 ## TLA+ models
 
