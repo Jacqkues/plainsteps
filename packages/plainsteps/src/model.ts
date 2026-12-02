@@ -140,6 +140,7 @@ export function whenStep(action: string, args: unknown[]): string {
     PressOn: () => `I press "${b}" on "${a}"`,
     Open: () => `I open "${a}"`,
     Close: () => `I close "${a}"`,
+    MoveTo: () => `I move "${b}" to "${args[2]}" in "${a}"`,
     Move: () =>
       ({ increment: `I increase "${a}"`, decrement: `I decrease "${a}"`, play: `I play "${a}"`, pause: `I pause "${a}"` })[b] ??
       `I go to the ${b} one of "${a}"`,
@@ -153,5 +154,5 @@ export function whenStep(action: string, args: unknown[]): string {
 /** Driver methods that change the page. Their calls are the model's actions. */
 export const ACTIONS = [
   "type", "choose", "chooseMany", "chooseAlso", "setProperty", "clear", "insert", "attach", "detach",
-  "setChecked", "checkItem", "all", "expandItem", "press", "pressOn", "open", "close", "move", "call",
+  "setChecked", "checkItem", "all", "expandItem", "press", "pressOn", "open", "close", "move", "moveTo", "call",
 ]

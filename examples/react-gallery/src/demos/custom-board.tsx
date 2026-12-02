@@ -3,16 +3,15 @@ import { createParts } from "@ui-sdk/react/primitive"
 import { board, columns, type Cards } from "../custom/board"
 
 const Parts = createParts(board, { root: "div", left: "button", right: "button" })
-const start: Cards = { "Fix login": "todo", "Write docs": "doing" }
-const titles = { todo: "To do", doing: "Doing", done: "Done" }
+const start: Cards = { "Fix login": "To do", "Write docs": "Doing" }
 
 function Example() {
   return (
     <Parts.Root defaultCards={start} aria-label="Sprint board" className="row">
       {(state: { value: Cards }) =>
         columns.map((column) => (
-          <section key={column} aria-label={titles[column]} className="screen">
-            <h2>{titles[column]}</h2>
+          <section key={column} aria-label={column} className="screen">
+            <h2>{column}</h2>
             <ul className="list">
               {Object.entries(state.value)
                 .filter(([, at]) => at === column)

@@ -170,6 +170,12 @@ export const steps: StepDefinition[] = [
     fr: new RegExp(`^je vais (?:au|à la) (?:page |mois |diapositive )?(suivant|suivante|précédent|précédente|premier|première|dernier|dernière) (?:de|dans) ${S}$`),
     run: (d, verb, label) => d.move(label, moves[verb]),
   },
+  {
+    kind: "When",
+    en: "I move {string} to {string} in {string}",
+    fr: "je déplace {string} vers {string} dans {string}",
+    run: (d, item, place, container) => d.moveTo(container, item, place),
+  },
   { kind: "When", en: "I increase {string}", fr: "j'augmente {string}", run: (d, label) => d.move(label, "increment") },
   { kind: "When", en: "I decrease {string}", fr: "je diminue {string}", run: (d, label) => d.move(label, "decrement") },
   { kind: "When", en: "I play {string}", fr: "je lance {string}", run: (d, label) => d.move(label, "play") },

@@ -26,6 +26,7 @@ export interface Driver {
   open(path: string): Promise<void>
   close(path: string): Promise<void>
   move(label: string, verb: MoveVerb): Promise<void>
+  moveTo(container: string, item: string, place: string): Promise<void>
   call(label: string, action: string, args: unknown[]): Promise<void>
 
   // Checks

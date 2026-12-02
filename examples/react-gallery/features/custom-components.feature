@@ -34,10 +34,12 @@ Feature: Components the app builds itself
     When I press "Done"
     Then "Invite" is closed
 
-  Scenario: A board whose cards move between columns
+  Scenario: Moving a card to another column
     Given I am on "/#custom-board"
-    When I call "moveCard" on "Sprint board" with "Fix login" and "done"
+    Then "To do" includes "Fix login"
+    When I move "Fix login" to "Done" in "Sprint board"
     Then "Done" includes "Fix login"
+    And "To do" does not include "Fix login"
 
   Scenario: An app's own component checked against its ARIA pattern
     Given I am on "/#custom-mood"

@@ -581,6 +581,15 @@ export class RealDriver implements Driver {
     throw new NotInRealMode(`${verb} ${label}`)
   }
 
+  /** Moves an item the way a person does it, through the parts of the component that holds it. */
+  async moveTo(container: string, item: string, place: string) {
+    if (!(await this.behaviors.available())) throw new NotInRealMode(`move ${item} to ${place} in ${container}`)
+    const component = await this.bridge.component(container)
+    const action = this.bridge.intentAction(component, "moveTo")
+    if (!action) throw new Error(`real browser: "${container}" declares no move action.`)
+    return this.behaviors.perform(container, action, [item, place])
+  }
+
   /** Any action, made by hand through the component's parts. */
   async call(label: string, action: string, args: unknown[]): Promise<void> {
     if (!(await this.behaviors.available())) throw new NotInRealMode(`call ${action} on ${label}`)
@@ -627,6 +636,8 @@ export class RealDriver implements Driver {
         if (["listbox", "group", "radiogroup", "tablist", "tree"].includes(role)) {
           return (await this.valueOf(el, role)).split(", ").some((v) => same(v, value))
         }
+        // An area of the page, like a board's column, holds only what is inside it.
+        if (["region", "list", "navigation"].includes(role)) return ((await el.textContent()) ?? "").includes(value)
         // Tokens, files and tags are text the component shows, inside it or in a list beside it.
         if (((await el.textContent()) ?? "").includes(value)) return true
         return (await this.page.getByRole("listitem").filter({ hasText: value, visible: true }).count()) > 0

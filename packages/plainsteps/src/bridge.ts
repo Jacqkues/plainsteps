@@ -29,6 +29,7 @@ const INTENTS: Record<string, string[]> = {
   increment: ["increment", "increase", "add", "stepUp", "next"],
   decrement: ["decrement", "decrease", "remove", "stepDown", "previous"],
   next: ["next", "goToNext", "increment"],
+  moveTo: ["moveCard", "moveItem", "moveTo", "move"],
   previous: ["previous", "goToPrevious", "decrement"],
 }
 /** Actions that never set a component's value, so they don't count when looking for the one that does. */
@@ -356,6 +357,15 @@ export class BridgeDriver implements Driver {
     const action = component && this.intentAction(component, verb)
     if (!component || !action) return this.one(label, verb)
     return this.one(component.ref, action)
+  }
+
+  /** "I move "Fix login" to "Done" in "Sprint board"": the move action the component declares. */
+  async moveTo(container: string, item: string, place: string) {
+    const component = await this.mustDescribe(container)
+    const action = this.intentAction(component, "moveTo")
+    if (!action)
+      throw new Error(`agent bridge: "${container}" declares no move action. Its actions: ${component.actions?.join(", ") || "none"}.`)
+    return this.one(component.ref, action, item, place)
   }
 
   call(label: string, action: string, args: unknown[]) {

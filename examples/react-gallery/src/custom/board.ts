@@ -3,7 +3,8 @@
 // `moveCard` moves a card to a column; a person does it with each card's arrows.
 import { createChange, definePrimitive } from "@ui-sdk/core"
 
-const columns = ["todo", "doing", "done"] as const
+// Columns go by the title a person reads, so a spec says "Done", as on screen.
+const columns = ["To do", "Doing", "Done"] as const
 type Column = (typeof columns)[number]
 type Cards = Record<string, Column>
 
@@ -32,14 +33,14 @@ const board = definePrimitive({
       props: { value: "string" },
       role: "button",
       focus: "native",
-      attrs: (state, part) => ({ type: "button", disabled: state.value[part.key] === "todo" ? "" : undefined }),
+      attrs: (state, part) => ({ type: "button", disabled: state.value[part.key] === "To do" ? "" : undefined }),
       press: ({ api, key }, event) => api.step(key, -1, event),
     }),
     right: slot<{ value: string }>({
       props: { value: "string" },
       role: "button",
       focus: "native",
-      attrs: (state, part) => ({ type: "button", disabled: state.value[part.key] === "done" ? "" : undefined }),
+      attrs: (state, part) => ({ type: "button", disabled: state.value[part.key] === "Done" ? "" : undefined }),
       press: ({ api, key }, event) => api.step(key, 1, event),
     }),
   }),
