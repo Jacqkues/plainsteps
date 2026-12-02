@@ -1,7 +1,8 @@
 // Browser side. Call once in your app, in test or dev builds, before or after mount.
 import { createAgent } from "@ui-sdk/core/agent"
+import { elementOf } from "@ui-sdk/core/observe"
 
-import { AGENT_GLOBAL } from "./constants.js"
+import { AGENT_GLOBAL, ELEMENT_GLOBAL, PATTERN_GLOBAL } from "./constants.js"
 export { AGENT_GLOBAL }
 
 type Agent = ReturnType<typeof createAgent>
@@ -11,7 +12,10 @@ export function exposeAgent(options?: Parameters<typeof createAgent>[0]): Agent 
   const existing = (window as unknown as Record<string, Agent | undefined>)[AGENT_GLOBAL]
   if (existing) return existing
   const agent = createAgent(options)
-  Object.assign(window, { [AGENT_GLOBAL]: agent })
+  // The testing kit loads on the first "follows the … pattern" step, so the app doesn't carry it.
+  const checkPattern = async (root: Element, pattern: string) =>
+    (await import("@ui-sdk/core/testing")).checkPattern(root, pattern as never)
+  Object.assign(window, { [AGENT_GLOBAL]: agent, [ELEMENT_GLOBAL]: elementOf, [PATTERN_GLOBAL]: checkPattern })
   return agent
 }
 

@@ -131,7 +131,7 @@ Write a component's name as its label. When two components share a label, put th
 | `I go to the next page of "Pagination"`                      | `je vais à la page suivante de …`                     | `next`, `previous`, `first`, `last`               |
 | `I increase "Quantity"` / `I decrease …`                     | `j'augmente …` / `je diminue …`                       | `increment`, `decrement`                          |
 | `I play "Featured"` / `I pause …`                            | `je lance …` / `je mets en pause …`                   | `play`, `pause`                                   |
-| `I call "rotate" on "Photo"` (`with "90"`)                   | `j'appelle … sur …` (`avec …`)                        | any action, as an escape hatch                    |
+| `I call "rotate" on "Photo"` (`with "90"`, `with "a" and "b"`) | `j'appelle … sur …` (`avec …`, `avec … et …`)      | any action the component declares                 |
 | `"Project name" is "Atlas"`                                  | `"Project name" vaut "Atlas"`                         | `expect`, then items' labels for lists            |
 | `"Toppings" includes "Olives"` / `does not include`          | `… contient …` / `ne contient pas …`                  | the value list, by value or label                 |
 | `"Weekly digest" is checked` / `is not checked`              | `… est coché` / `n'est pas coché`                     | `expect(true)` / `expect(false)`                  |
@@ -140,6 +140,7 @@ Write a component's name as its label. When two components share a label, put th
 | `"src" is expanded in "Files"` / `is collapsed in`           | `… est déplié dans …`                                 | `snapshot().expanded`                             |
 | `the page of "Pagination" is "2"`                            | `la page de … vaut …`                                 | any state key in `snapshot()`                     |
 | `"Save" is disabled` / `is enabled`                          | `… est désactivé` / `est activé`                      | `snapshot().disabled`                             |
+| `"Mood" follows the "radio group" pattern`                   | `"Mood" suit le modèle "radio group"`                 | UI SDK's `checkPattern`, in both modes            |
 | `I see "Saved"` / `I don't see "Saved"`                      | `je vois …` / `je ne vois pas …`                      | page text, in both modes                          |
 
 ## Every UI SDK component
@@ -165,6 +166,21 @@ Write a component's name as its label. When two components share a label, put th
 Tag a scenario `@bridge` when it uses a step with no person-level equivalent, and leave it out of the `real` project with `grepInvert: /@bridge/`. A step that has none says so when it runs.
 
 The other way round, tag it `@real` when a person can do it but the bridge can't see the markup, and leave it out of the `bridge` project. The gallery has one: the toast demo opens its toast from a plain `<button>`, which isn't a UI SDK component, so the bridge answers `No component "Create Event" on the page`. Running both modes is how you find these.
+
+## Your own components
+
+UI SDK is a library of behaviors: an app builds its own components with `definePrimitive`, from the same roving focus, selection and popups as UI SDK's. plainsteps doesn't keep a list of components. It reads what each one declares, so a component the app made works with the same steps.
+
+- **Through the bridge**, a step takes the action the component declares for it. `I choose "Tired" in "Mood"` calls `setValue` on UI SDK's components and `pick` on a mood picker whose `agent` key lists only `pick`. `I increase "Tickets"` calls `increment`, or `add` on a counter that names it so. Any other action goes through `I call`, and the state a component reports through `the count of "Tickets" is "3"`.
+- **In a real browser**, plainsteps finds the component's element with UI SDK's `elementOf`, then reaches the state the step asks for through the parts a person uses: the buttons and radios its slots declare with `press`, the sliders and lists that move with `keys`. After each click or key it reads the component's state in the bridge's snapshot. It is a small search on the real page: it remembers where each gesture led, prefers parts named like the step's words, and goes back through known moves to try another. For an action with no step of its own, like a board's `moveCard`, plainsteps runs the action once through the bridge to learn what it changes, puts that back, and then makes the same change by hand.
+- **`"Mood" follows the "radio group" pattern`** runs UI SDK's `checkPattern` on the component: roles, names, states, one tab stop, and the pattern's keys. It loads `@ui-sdk/core/testing` only when the step runs.
+
+[`examples/react-gallery/src/custom`](examples/react-gallery/src/custom) has four components built this way: a mood picker on roving focus, a ticket counter, a popover made with `createPopup`, and a sprint board. [`custom-components.feature`](examples/react-gallery/features/custom-components.feature) drives them in both modes, and writing it found two bugs in those components that the bridge alone would have missed:
+
+- **The board moved the wrong card.** Its arrows didn't take the card as their `value`, so UI SDK couldn't tell two arrows of the same slot apart, and clicking "Move Fix login right" moved "Write docs". `moveCard` through the bridge was right, so only the real browser, going through the buttons, saw it.
+- **The mood picker ignored Up and Down.** `checkPattern` reported that the radio group's arrows only went left and right, where the APG pattern moves with all four.
+
+The real browser needs the app to call `exposeAgent()` from `plainsteps/expose`, which also hands over `elementOf`.
 
 ## The example
 
@@ -260,7 +276,8 @@ Closest step the spec allows, Approve("marc",1):
 
 - UI SDK is in beta. plainsteps is tested against `@ui-sdk/core@0.1.0-beta.20`.
 - In beta.20, pressing a dialog's button by its text alone (`I press "Remove"`) makes the bridge press `undefined`. To work around it, plainsteps finds the open component that holds the button and names it in the call.
-- In `real` mode, the bridge's behaviour is copied with Playwright and ARIA: roles and accessible names, `aria-expanded`, `aria-pressed`, `aria-valuenow`, arrow keys, the file chooser. It covers the markup UI SDK renders, but it won't be identical on custom markup. A hover card's trigger has no ARIA state, so `is open` reads UI SDK's `data-open` there.
+- In `real` mode, the bridge's behaviour is copied with Playwright and ARIA: roles and accessible names, `aria-expanded`, `aria-pressed`, `aria-valuenow`, arrow keys, the file chooser. A hover card's trigger has no ARIA state, so `is open` reads UI SDK's `data-open` there. Where no ARIA pattern fits, it goes through the component's parts, which needs the bridge.
+- That search through a component's parts tries at most 40 gestures, and only the component's own parts. A change a person makes by dragging, or through a part rendered outside the component's element, isn't reachable that way yet: tag the scenario `@bridge`. A state no ARIA attribute shows, like a counter's count, is read from the bridge in both modes.
 - `I see` reads the page's text in both modes, because plain text isn't a component.
 
 ## Credits

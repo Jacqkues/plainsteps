@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
-import { NotInRealMode, seen, settle, splitPath, type AllVerb, type Driver, type MoveVerb } from "./driver.js"
+import { Behaviors } from "./behaviors.js"
+import { BridgeDriver } from "./bridge.js"
+import { camel, NotInRealMode, parseArg, seen, settle, splitPath, type AllVerb, type Driver, type MoveVerb } from "./driver.js"
 
 const exact = (name: string) => ({ name, exact: true })
 const text = async (el: Locator) => ((await el.textContent()) ?? "").trim()
@@ -16,12 +18,34 @@ const CLOSED_SECTION = '[aria-expanded="false"]:not([aria-haspopup])'
  * is in more than one place.
  */
 export class RealDriver implements Driver {
+  /** Reads what components report, for components no ARIA pattern describes. */
+  private bridge: BridgeDriver
+  private behaviors: Behaviors
+
   constructor(
     private page: Page,
     private timeout = 5_000,
-  ) {}
+  ) {
+    this.bridge = new BridgeDriver(page, timeout)
+    this.behaviors = new Behaviors(page, this.bridge)
+  }
+
+  /**
+   * The ARIA way first, as a person's screen reader sees the page. When no ARIA pattern covers
+   * the step, like the count of a ticket counter an app built itself, go through the parts UI
+   * SDK's behaviors declare instead, if the app exposes the bridge.
+   */
+  private async orBehaviors<T>(aria: () => Promise<T>, behaviors: () => Promise<T>): Promise<T> {
+    try {
+      return await aria()
+    } catch (error) {
+      if (!(error instanceof NotInRealMode) || !(await this.behaviors.available())) throw error
+      return behaviors()
+    }
+  }
 
   async goto(path: string) {
+    this.behaviors.forget()
     await this.page.goto(path)
     // Let the app's modules load and render before the first step looks for anything.
     await this.page.waitForLoadState("networkidle").catch(() => {})
@@ -348,7 +372,14 @@ export class RealDriver implements Driver {
   }
 
   /** The states a person can set: a page by its button, a password shown, a search typed. */
-  async setProperty(label: string, property: string, value: string) {
+  setProperty(label: string, property: string, value: string) {
+    return this.orBehaviors(
+      () => this.setPropertyByAria(label, property, value),
+      () => this.behaviors.setState(label, camel(property), parseArg(value)),
+    )
+  }
+
+  private async setPropertyByAria(label: string, property: string, value: string) {
     const key = property.trim().toLowerCase()
     const { el, role } = await this.named(label)
     if (key === "page" && role === "navigation") {
@@ -510,7 +541,19 @@ export class RealDriver implements Driver {
   }
 
   /** Next, previous, first and last by their buttons; increase and decrease like a keyboard user. */
-  async move(label: string, verb: MoveVerb) {
+  move(label: string, verb: MoveVerb) {
+    return this.orBehaviors(
+      () => this.moveByAria(label, verb),
+      async () => {
+        const component = await this.bridge.component(label)
+        const action = this.bridge.intentAction(component, verb)
+        if (!action) throw new NotInRealMode(`${verb} ${label}`)
+        return this.behaviors.perform(label, action, [])
+      },
+    )
+  }
+
+  private async moveByAria(label: string, verb: MoveVerb) {
     const { el, role } = await this.named(label)
     if (verb === "increment" || verb === "decrement") {
       if (role === "slider" || role === "spinbutton" || role === "textbox") {
@@ -538,8 +581,10 @@ export class RealDriver implements Driver {
     throw new NotInRealMode(`${verb} ${label}`)
   }
 
-  async call(label: string, action: string, _args: unknown[]): Promise<void> {
-    throw new NotInRealMode(`call ${action} on ${label}`)
+  /** Any action, made by hand through the component's parts. */
+  async call(label: string, action: string, args: unknown[]): Promise<void> {
+    if (!(await this.behaviors.available())) throw new NotInRealMode(`call ${action} on ${label}`)
+    return this.behaviors.perform(label, action, args)
   }
 
   // ── Checks ────────────────────────────────────────────────────────────────
@@ -645,7 +690,15 @@ export class RealDriver implements Driver {
   }
 
   /** The states a person can read: a value, its bounds, a page, whether a password shows. */
-  async expectProperty(label: string, property: string, value: string) {
+  expectProperty(label: string, property: string, value: string) {
+    return this.orBehaviors(
+      () => this.expectPropertyByAria(label, property, value),
+      // No ARIA attribute says it, like a counter's count: read what the component reports.
+      () => this.bridge.expectProperty(label, property, value),
+    )
+  }
+
+  private async expectPropertyByAria(label: string, property: string, value: string) {
     const key = property.trim().toLowerCase()
     const { el, role } = await this.named(label)
     const attribute: Record<string, string> = { value: "aria-valuenow", min: "aria-valuemin", max: "aria-valuemax" }
@@ -670,6 +723,10 @@ export class RealDriver implements Driver {
     await (disabled
       ? expect(target).toBeDisabled({ timeout: this.timeout })
       : expect(target).toBeEnabled({ timeout: this.timeout }))
+  }
+
+  expectPattern(label: string, pattern: string) {
+    return this.behaviors.expectPattern(label, pattern)
   }
 
   async see(value: string, visible: boolean) {

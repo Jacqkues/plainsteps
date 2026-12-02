@@ -181,6 +181,12 @@ export const steps: StepDefinition[] = [
     fr: "j'appelle {string} sur {string} avec {string}",
     run: (d, action, label, args) => d.call(label, action, [parseArg(args)]),
   },
+  {
+    kind: "When",
+    en: "I call {string} on {string} with {string} and {string}",
+    fr: "j'appelle {string} sur {string} avec {string} et {string}",
+    run: (d, action, label, a, b) => d.call(label, action, [parseArg(a), parseArg(b)]),
+  },
 
   // Checks
   { kind: "Then", en: "{string} is {string}", fr: "{string} vaut {string}", run: (d, label, value) => d.expectValue(label, value) },
@@ -202,6 +208,12 @@ export const steps: StepDefinition[] = [
   },
   { kind: "Then", en: "{string} is disabled", fr: "{string} est désactivé/désactivée", run: (d, label) => d.expectDisabled(label, true) },
   { kind: "Then", en: "{string} is enabled", fr: "{string} est activé/activée", run: (d, label) => d.expectDisabled(label, false) },
+  {
+    kind: "Then",
+    en: "{string} follows the {string} pattern",
+    fr: "{string} suit le modèle {string}",
+    run: (d, label, pattern) => d.expectPattern(label, pattern),
+  },
   { kind: "Then", en: "I see {string}", fr: "je vois {string}", run: (d, text) => d.see(text, true) },
   { kind: "Then", en: "I don't see {string}", fr: "je ne vois pas {string}", run: (d, text) => d.see(text, false) },
 ]
@@ -224,6 +236,7 @@ export function registerSteps(bdd: Bdd) {
       ({ plainsteps }, a) => run(plainsteps, a),
       ({ plainsteps }, a, b) => run(plainsteps, a, b),
       ({ plainsteps }, a, b, c) => run(plainsteps, a, b, c),
+      ({ plainsteps }, a, b, c, d) => run(plainsteps, a, b, c, d),
     ]
     bdd[step.kind](step.en, handlers[arity])
     bdd[step.kind](step.fr, handlers[arity])

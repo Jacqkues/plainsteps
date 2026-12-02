@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test"
+import { Behaviors } from "./behaviors.js"
 import { AGENT_GLOBAL } from "./constants.js"
-import { camel, formatValue, parseArg, seen, settle, splitPath, type AllVerb, type Driver, type MoveVerb } from "./driver.js"
+import { camel, formatValue, named, parseArg, place, seen, settle, splitPath, type AllVerb, type Driver, type MoveVerb } from "./driver.js"
 
 type Step = { ref: string; action: string; args?: unknown[] }
 type Item = { value: string; label: string }
@@ -18,6 +19,20 @@ type Component = {
   offPage?: boolean
   [key: string]: unknown
 }
+
+/**
+ * What a step means, as the actions a component may declare for it, most usual first. UI SDK's own
+ * components say setValue and increment; one an app builds with definePrimitive names its own
+ * actions in its `agent` key, like pick or add. The step takes the first the component declares.
+ */
+const INTENTS: Record<string, string[]> = {
+  increment: ["increment", "increase", "add", "stepUp", "next"],
+  decrement: ["decrement", "decrease", "remove", "stepDown", "previous"],
+  next: ["next", "goToNext", "increment"],
+  previous: ["previous", "goToPrevious", "decrement"],
+}
+/** Actions that never set a component's value, so they don't count when looking for the one that does. */
+const NOT_A_VALUE = new Set(["press", "setOpen", "open", "close", "toggle", "clear", "setQuery", "expect", "setHighlighted"])
 
 const normalize = (text: unknown) =>
   String(text).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim()
@@ -122,6 +137,48 @@ export class BridgeDriver implements Driver {
     return kind.length === 1 ? kind[0] : null
   }
 
+  /**
+   * The action a component declares for setting its value: setValue, or else its only action that
+   * can, like a mood picker's pick. Null when it declares several and none is setValue.
+   */
+  valueAction(component: Component): string | null {
+    const actions = component.actions ?? []
+    if (actions.includes("setValue")) return "setValue"
+    const setters = actions.filter((a) => !NOT_A_VALUE.has(a))
+    return setters.length === 1 ? setters[0] : null
+  }
+
+  /** The action a component declares for a step's intent, like add for "I increase". */
+  intentAction(component: Component, intent: string): string | null {
+    const actions = component.actions ?? []
+    return (INTENTS[intent] ?? [intent]).find((a) => actions.includes(a)) ?? null
+  }
+
+  /** Sets a value through the component's own action, with an item's value when it lists items. */
+  private async setValue(label: string, value: string) {
+    const component = await this.describe(label)
+    const action = component && this.valueAction(component)
+    if (!component || action === "setValue" || !action) return this.one(label, "setValue", value)
+    const items = await this.items(component)
+    const item = items.find((i) => same(i.label, value) || same(i.value, value))
+    return this.one(component.ref, action, item ? item.value : parseArg(value))
+  }
+
+  /** @internal The one component a name points to, for the real driver's behaviors. */
+  async component(path: string) {
+    return this.mustDescribe(path)
+  }
+
+  /** @internal A component's entry in a fresh snapshot, by ref. */
+  async byRef(ref: string): Promise<Component | undefined> {
+    return (await this.fetchComponents(false)).find((c) => c.ref === ref && !c.offPage)
+  }
+
+  /** @internal Runs one action through the bridge. */
+  run(ref: string, action: string, args: unknown[]) {
+    return this.one(ref, action, ...args)
+  }
+
   private async mustDescribe(path: string) {
     const found = await this.describe(path)
     if (!found) throw new Error(`agent bridge: no single component named "${path}" on the page.`)
@@ -171,11 +228,11 @@ export class BridgeDriver implements Driver {
   // ── Values ────────────────────────────────────────────────────────────────
 
   type(label: string, text: string) {
-    return this.one(label, "setValue", text)
+    return this.setValue(label, text)
   }
 
   choose(label: string, option: string) {
-    return this.one(label, "setValue", option)
+    return this.setValue(label, option)
   }
 
   async chooseMany(label: string, options: string[]) {
@@ -294,8 +351,11 @@ export class BridgeDriver implements Driver {
     return this.one(path, "close")
   }
 
-  move(label: string, verb: MoveVerb) {
-    return this.one(label, verb)
+  async move(label: string, verb: MoveVerb) {
+    const component = await this.describe(label)
+    const action = component && this.intentAction(component, verb)
+    if (!component || !action) return this.one(label, verb)
+    return this.one(component.ref, action)
   }
 
   call(label: string, action: string, args: unknown[]) {
@@ -343,7 +403,15 @@ export class BridgeDriver implements Driver {
   /** "I see "Billing" in …" for lists, tokens and tags: one value among several. */
   expectHas(label: string, value: string, has: boolean) {
     return this.eventually(async () => {
-      const component = await this.mustDescribe(label)
+      const component = await this.describe(label)
+      // A labelled part of the page, like a board's column, is no component: read its text.
+      if (!component) {
+        const area = place(this.page, label)
+        if ((await area.count()) !== 1) throw new Error(`agent bridge: no single component or area named "${label}".`)
+        if (((await area.textContent()) ?? "").includes(value) !== has)
+          throw new Error(`agent bridge: "${label}" ${has ? "lacks" : "still has"} "${value}".`)
+        return
+      }
       const items = await this.items(component)
       const list = this.listOf(component, items)
       const found = list.some(
@@ -414,10 +482,22 @@ export class BridgeDriver implements Driver {
 
   expectDisabled(label: string, disabled: boolean) {
     return this.eventually(async () => {
-      const component = await this.mustDescribe(label)
+      const component = await this.describe(label)
+      // A part of a component, like a counter's "One more" button, is no component of its own.
+      if (!component) {
+        const part = named(this.page, label)
+        if ((await part.count()) !== 1) throw new Error(`agent bridge: no single component or part named "${label}".`)
+        if ((await part.isDisabled()) !== disabled)
+          throw new Error(`agent bridge: "${label}" is ${disabled ? "enabled" : "disabled"}.`)
+        return
+      }
       if (Boolean(component.disabled) !== disabled)
         throw new Error(`agent bridge: "${label}" is ${component.disabled ? "disabled" : "enabled"}.`)
     })
+  }
+
+  expectPattern(label: string, pattern: string) {
+    return new Behaviors(this.page, this).expectPattern(label, pattern)
   }
 
   async see(text: string, visible: boolean) {

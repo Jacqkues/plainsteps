@@ -38,6 +38,7 @@ export interface Driver {
   expectProperty(label: string, property: string, value: string): Promise<void>
   expectDisabled(label: string, disabled: boolean): Promise<void>
   see(text: string, visible: boolean): Promise<void>
+  expectPattern(label: string, pattern: string): Promise<void>
 }
 
 export type Mode = "bridge" | "real"
@@ -63,6 +64,24 @@ export async function settle(page: Page) {
 /** What "I see" looks for: visible text, or an image by its alternative text. Both modes share it. */
 export function seen(page: Page, text: string): Locator {
   return page.getByText(text, { exact: false }).or(page.getByRole("img", { name: text })).first()
+}
+/** An element by its exact accessible name, whatever its role: a part of a component, like its button. */
+export function named(page: Page, name: string): Locator {
+  return page
+    .getByRole("button", { name, exact: true })
+    .or(page.getByRole("link", { name, exact: true }))
+    .or(page.getByLabel(name, { exact: true }))
+    .filter({ visible: true })
+}
+/** A labelled area of the page by its exact name: a region, a group, a list, like a board's column. */
+export function place(page: Page, name: string): Locator {
+  const exact = { name, exact: true }
+  return page
+    .getByRole("region", exact)
+    .or(page.getByRole("group", exact))
+    .or(page.getByRole("list", exact))
+    .or(page.getByRole("navigation", exact))
+    .filter({ visible: true })
 }
 export type AllVerb = "check" | "uncheck" | "expand" | "collapse"
 export type MoveVerb = "next" | "previous" | "first" | "last" | "increment" | "decrement" | "play" | "pause"

@@ -131,7 +131,7 @@ Write a component's name as its label. When two components share a label, put th
 | `I go to the next page of "Pagination"`                      | `je vais à la page suivante de …`                     | `next`, `previous`, `first`, `last`               |
 | `I increase "Quantity"` / `I decrease …`                     | `j'augmente …` / `je diminue …`                       | `increment`, `decrement`                          |
 | `I play "Featured"` / `I pause …`                            | `je lance …` / `je mets en pause …`                   | `play`, `pause`                                   |
-| `I call "rotate" on "Photo"` (`with "90"`)                   | `j'appelle … sur …` (`avec …`)                        | any action, as an escape hatch                    |
+| `I call "rotate" on "Photo"` (`with "90"`, `with "a" and "b"`) | `j'appelle … sur …` (`avec …`, `avec … et …`)      | any action the component declares                 |
 | `"Project name" is "Atlas"`                                  | `"Project name" vaut "Atlas"`                         | `expect`, then items' labels for lists            |
 | `"Toppings" includes "Olives"` / `does not include`          | `… contient …` / `ne contient pas …`                  | the value list, by value or label                 |
 | `"Weekly digest" is checked` / `is not checked`              | `… est coché` / `n'est pas coché`                     | `expect(true)` / `expect(false)`                  |
@@ -140,6 +140,7 @@ Write a component's name as its label. When two components share a label, put th
 | `"src" is expanded in "Files"` / `is collapsed in`           | `… est déplié dans …`                                 | `snapshot().expanded`                             |
 | `the page of "Pagination" is "2"`                            | `la page de … vaut …`                                 | any state key in `snapshot()`                     |
 | `"Save" is disabled` / `is enabled`                          | `… est désactivé` / `est activé`                      | `snapshot().disabled`                             |
+| `"Mood" follows the "radio group" pattern`                   | `"Mood" suit le modèle "radio group"`                 | UI SDK's `checkPattern`, in both modes            |
 | `I see "Saved"` / `I don't see "Saved"`                      | `je vois …` / `je ne vois pas …`                      | page text, in both modes                          |
 
 ## Every UI SDK component
@@ -166,6 +167,21 @@ Tag a scenario `@bridge` when it uses a step with no person-level equivalent, an
 
 The other way round, tag it `@real` when a person can do it but the bridge can't see the markup, and leave it out of the `bridge` project. The gallery has one: the toast demo opens its toast from a plain `<button>`, which isn't a UI SDK component, so the bridge answers `No component "Create Event" on the page`. Running both modes is how you find these.
 
+## Your own components
+
+UI SDK is a library of behaviors: an app builds its own components with `definePrimitive`, from the same roving focus, selection and popups as UI SDK's. plainsteps doesn't keep a list of components. It reads what each one declares, so a component the app made works with the same steps.
+
+- **Through the bridge**, a step takes the action the component declares for it. `I choose "Tired" in "Mood"` calls `setValue` on UI SDK's components and `pick` on a mood picker whose `agent` key lists only `pick`. `I increase "Tickets"` calls `increment`, or `add` on a counter that names it so. Any other action goes through `I call`, and the state a component reports through `the count of "Tickets" is "3"`.
+- **In a real browser**, plainsteps finds the component's element with UI SDK's `elementOf`, then reaches the state the step asks for through the parts a person uses: the buttons and radios its slots declare with `press`, the sliders and lists that move with `keys`. After each click or key it reads the component's state in the bridge's snapshot. It is a small search on the real page: it remembers where each gesture led, prefers parts named like the step's words, and goes back through known moves to try another. For an action with no step of its own, like a board's `moveCard`, plainsteps runs the action once through the bridge to learn what it changes, puts that back, and then makes the same change by hand.
+- **`"Mood" follows the "radio group" pattern`** runs UI SDK's `checkPattern` on the component: roles, names, states, one tab stop, and the pattern's keys. It loads `@ui-sdk/core/testing` only when the step runs.
+
+[`examples/react-gallery/src/custom`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery/src/custom) has four components built this way: a mood picker on roving focus, a ticket counter, a popover made with `createPopup`, and a sprint board. [`custom-components.feature`](https://github.com/Jacqkues/plainsteps/blob/main/examples/react-gallery/features/custom-components.feature) drives them in both modes, and writing it found two bugs in those components that the bridge alone would have missed:
+
+- **The board moved the wrong card.** Its arrows didn't take the card as their `value`, so UI SDK couldn't tell two arrows of the same slot apart, and clicking "Move Fix login right" moved "Write docs". `moveCard` through the bridge was right, so only the real browser, going through the buttons, saw it.
+- **The mood picker ignored Up and Down.** `checkPattern` reported that the radio group's arrows only went left and right, where the APG pattern moves with all four.
+
+The real browser needs the app to call `exposeAgent()` from `plainsteps/expose`, which also hands over `elementOf`.
+
 ## The example
 
 [`examples/react-settings`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-settings) is UI SDK's benchmark screen in Vite and React: three tabs, 24 members with a menu on every row, a confirm dialog and an accordion of switches.
@@ -179,7 +195,7 @@ pnpm --filter react-settings gif   # records assets/red-to-green.gif
 
 ## Business rules, not just widgets
 
-[`examples/react-expenses`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses) is an expense app with a real policy behind it, in [`policy.ts`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses/src/policy.ts):
+[`examples/react-expenses`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses) is an expense app with a real policy behind it, in [`policy.ts`](https://github.com/Jacqkues/plainsteps/blob/main/examples/react-expenses/src/policy.ts):
 
 - meals are capped at 25 € per guest, and hotels have a cap per night that depends on the city;
 - mileage is paid by kilometer, at a rate set by the car's fiscal power;
@@ -196,7 +212,7 @@ To check that the specs guard the rules and don't just replay the UI, break a ru
 
 The hard part of plainsteps is that each step does the same thing in both modes. In bridge mode it goes through the agent bridge, and in real mode it goes through ARIA, the keyboard and the mouse. Hand-written scenarios only cover the sequences someone thought of, so plainsteps also tests itself against TLA+ models of UI SDK components.
 
-[`examples/react-gallery/models`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery/models) holds small models of the dialog, the accordion, the tabs and the toggle group, at 15 to 25 lines each. Their actions are the driver's methods, called with the step's arguments: `Open("Share")` is `When I open "Share"`. For each model, [`scripts/model-features.ts`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery/scripts/model-features.ts) draws random behaviours with [everystate](https://github.com/mattzcarey/everystate). Each action becomes its When step, followed by the Then steps of the state the model expects. Each scenario runs in both modes, and after every step plainsteps reads the component from the bridge's snapshot and checks it against the model. The app needs nothing for this:
+[`examples/react-gallery/models`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery/models) holds small models of the dialog, the accordion, the tabs and the toggle group, at 15 to 25 lines each. Their actions are the driver's methods, called with the step's arguments: `Open("Share")` is `When I open "Share"`. For each model, [`scripts/model-features.ts`](https://github.com/Jacqkues/plainsteps/blob/main/examples/react-gallery/scripts/model-features.ts) draws random behaviours with [everystate](https://github.com/mattzcarey/everystate). Each action becomes its When step, followed by the Then steps of the state the model expects. Each scenario runs in both modes, and after every step plainsteps reads the component from the bridge's snapshot and checks it against the model. The app needs nothing for this:
 
 ```ts
 plainstepsModel: [
@@ -211,18 +227,18 @@ The first run found two bugs in plainsteps that the hand-written scenarios had h
 
 CI draws new behaviours on every run, and the seed in each feature's title replays a run. Every other behaviour runs with `?slow`, which gives panels the 400 ms transitions of a real app.
 
-plainsteps also has a model of its own: [`packages/plainsteps/spec/RealStep.tla`](https://github.com/Jacqkues/plainsteps/tree/main/packages/plainsteps/spec/RealStep.tla). It models how a When step and the following Then step run while the page animates. UI SDK keeps a leaving panel on screen with `data-ending-style` and may set that attribute a frame after React commits. The invariant is that a Then gives the verdict of the settled page: it never passes on a panel that is leaving. The model found two ways it could:
+plainsteps also has a model of its own: [`packages/plainsteps/spec/RealStep.tla`](https://github.com/Jacqkues/plainsteps/blob/main/packages/plainsteps/spec/RealStep.tla). It models how a When step and the following Then step run while the page animates. UI SDK keeps a leaving panel on screen with `data-ending-style` and may set that attribute a frame after React commits. The invariant is that a Then gives the verdict of the settled page: it never passes on a panel that is leaving. The model found two ways it could:
 
 - **The bridge driver didn't wait for transitions.** On an animated page, `When I press "Password"` then `Then I see "Update your name"` passed even though the Account tab was leaving. This was reproduced in a browser three times out of three.
 - **`settle()` could return before a transition began**, in either mode, because the attributes arrive a frame late.
 
-Both drivers now run the same `settle()` after every action, and it waits for a frame first. The model passes only with both fixes. [`stale-screen.feature`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery/features/stale-screen.feature) keeps the cases as `@fail` scenarios, so the suite turns red if a stale Then ever passes again.
+Both drivers now run the same `settle()` after every action, and it waits for a frame first. The model passes only with both fixes. [`stale-screen.feature`](https://github.com/Jacqkues/plainsteps/blob/main/examples/react-gallery/features/stale-screen.feature) keeps the cases as `@fail` scenarios, so the suite turns red if a stale Then ever passes again.
 
 ## Check the app against a TLA+ model
 
 Specs show the paths someone thought of. A TLA+ model states the rules once and lets a model checker try every path. plainsteps works with [everystate](https://github.com/mattzcarey/everystate), a TLA+ model checker written in Rust that is compatible with TLC and needs no Java. It uses the model in three ways.
 
-**1. Check the rules themselves.** [`spec/Expenses.tla`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses/spec/Expenses.tla) models the approval flow of the expense app, with the invariants the business wants: nobody approves or pays their own expense, two different people approve anything above 1,000 €, and every expense that waits has someone allowed to act on it. `everystate -workers auto spec/Expenses.tla` explores all 7.8 million reachable states in about 13 seconds.
+**1. Check the rules themselves.** [`spec/Expenses.tla`](https://github.com/Jacqkues/plainsteps/blob/main/examples/react-expenses/spec/Expenses.tla) models the approval flow of the expense app, with the invariants the business wants: nobody approves or pays their own expense, two different people approve anything above 1,000 €, and every expense that waits has someone allowed to act on it. `everystate -workers auto spec/Expenses.tla` explores all 7.8 million reachable states in about 13 seconds.
 
 The first version of the app had two bugs that its 31 hand-written scenarios missed, and the check found both:
 
@@ -254,13 +270,14 @@ Closest step the spec allows, Approve("marc",1):
   exp[1].approvals is ["marc"] in the spec, [] in the app
 ```
 
-**3. Generate scenarios from the model.** `simulate()` from `plainsteps/model` draws random behaviours of the spec, and [`scripts/model-features.ts`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-expenses/scripts/model-features.ts) turns each one into Gherkin: the steps a person takes for each action, followed by the status the model expects. CI draws 12 new behaviours on every run, and the seed in the feature's title replays a run.
+**3. Generate scenarios from the model.** `simulate()` from `plainsteps/model` draws random behaviours of the spec, and [`scripts/model-features.ts`](https://github.com/Jacqkues/plainsteps/blob/main/examples/react-expenses/scripts/model-features.ts) turns each one into Gherkin: the steps a person takes for each action, followed by the status the model expects. CI draws 12 new behaviours on every run, and the seed in the feature's title replays a run.
 
 ## Limits
 
 - UI SDK is in beta. plainsteps is tested against `@ui-sdk/core@0.1.0-beta.20`.
 - In beta.20, pressing a dialog's button by its text alone (`I press "Remove"`) makes the bridge press `undefined`. To work around it, plainsteps finds the open component that holds the button and names it in the call.
-- In `real` mode, the bridge's behaviour is copied with Playwright and ARIA: roles and accessible names, `aria-expanded`, `aria-pressed`, `aria-valuenow`, arrow keys, the file chooser. It covers the markup UI SDK renders, but it won't be identical on custom markup. A hover card's trigger has no ARIA state, so `is open` reads UI SDK's `data-open` there.
+- In `real` mode, the bridge's behaviour is copied with Playwright and ARIA: roles and accessible names, `aria-expanded`, `aria-pressed`, `aria-valuenow`, arrow keys, the file chooser. A hover card's trigger has no ARIA state, so `is open` reads UI SDK's `data-open` there. Where no ARIA pattern fits, it goes through the component's parts, which needs the bridge.
+- That search through a component's parts tries at most 40 gestures, and only the component's own parts. A change a person makes by dragging, or through a part rendered outside the component's element, isn't reachable that way yet: tag the scenario `@bridge`. A state no ARIA attribute shows, like a counter's count, is read from the bridge in both modes.
 - `I see` reads the page's text in both modes, because plain text isn't a component.
 
 ## Credits
