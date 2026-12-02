@@ -21,6 +21,6 @@ Feature: Hotels are reimbursed up to a cap per night, set by city
 
   Scenario: A hotel needs its city
     When I set "Amount" to "90"
-    And I attach "folio.pdf" to "Attach receipt"
+    And I attach "folio.pdf" to "Receipt"
     And I press "Submit expense"
     Then I see "Choose the city of the hotel."

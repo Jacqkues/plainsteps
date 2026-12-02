@@ -9,7 +9,7 @@ Fonctionnalité: Notes de frais, écrites en français
     Et je règle "Amount" sur "90"
     Et je règle "Guests, you included" sur "3"
     Alors je vois "Over policy by 15.00 €"
-    Quand je joins "addition.pdf" à "Attach receipt"
+    Quand je joins "addition.pdf" à "Receipt"
     Et j'appuie sur "Submit expense"
     Alors je vois "Déjeuner client was sent to Marc Dubois."
     Et "Déjeuner client" vaut "Waiting for Marc Dubois"

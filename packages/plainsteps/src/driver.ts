@@ -31,6 +31,7 @@ export interface Driver {
 
   // Checks
   expectValue(label: string, value: string): Promise<void>
+  expectEmpty(label: string, empty: boolean): Promise<void>
   expectHas(label: string, value: string, has: boolean): Promise<void>
   expectChecked(label: string, checked: boolean): Promise<void>
   expectPressed(label: string, pressed: boolean): Promise<void>

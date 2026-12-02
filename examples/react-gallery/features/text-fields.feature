@@ -18,16 +18,16 @@ Feature: Text fields
   Scenario: Clear a field
     Given I am on "/#input"
     When I clear "Website"
-    Then "Website" is ""
+    Then "Website" is empty
 
   Scenario: Password, typed and shown
     Given I am on "/#password-input"
     When I type "hunter22" in "Password"
-    And I set the visible of "Password" to "true"
-    Then the visible of "Password" is "true"
+    And I press "Show password"
+    Then "Password" is visible
 
   @bridge
   Scenario: One-time code
     Given I am on "/#otp-input"
     When I type "123456" in "Verification code"
-    Then the value of "Verification code" is "[redacted]"
+    Then "Verification code" is not empty

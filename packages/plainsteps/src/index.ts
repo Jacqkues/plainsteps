@@ -119,7 +119,13 @@ const moves: Record<string, MoveVerb> = {
   premier: "first", première: "first", dernier: "last", dernière: "last",
 }
 // French words for the state keys a spec most often names.
-const frKeys: Record<string, string> = { mois: "month", disposition: "layout", recherche: "query", "point d'ancrage": "snap point" }
+const frKeys: Record<string, string> = {
+  mois: "month", disposition: "layout", recherche: "query", "point d'ancrage": "snap point",
+  "en lecture": "playing", visible: "visible",
+}
+/** Words the dedicated steps already mean, so "is <state>" leaves them alone. */
+const OWN = "open|closed|checked|pressed|enabled|disabled|empty|expanded|collapsed"
+const OWN_FR = "ouvert|ouverte|fermé|fermée|coché|cochée|enfoncé|enfoncée|activé|activée|désactivé|désactivée|vide|déplié|dépliée|replié|repliée"
 const key = (words: string) => frKeys[words.trim().toLowerCase()] ?? words
 const rows = (table: { raw(): string[][] }) => table.raw().map((row) => row[0])
 
@@ -211,6 +217,16 @@ export const steps: StepDefinition[] = [
     en: new RegExp(`^the ([a-z ]+) of ${S} is ${S}$`),
     fr: new RegExp(`^(?:le |la |les |l')([a-zà-ÿ' ]+) de ${S} vaut ${S}$`),
     run: (d, property, label, value) => d.expectProperty(label, key(property), value),
+  },
+  { kind: "Then", en: "{string} is empty", fr: "{string} est vide", run: (d, label) => d.expectEmpty(label, true) },
+  { kind: "Then", en: "{string} is not empty", fr: "{string} n'est pas vide", run: (d, label) => d.expectEmpty(label, false) },
+  {
+    // "Featured" is playing, "Password" is visible: any true-or-false state the component reports.
+    kind: "Then",
+    en: new RegExp(`^${S} is (not )?(?!(?:${OWN})$)([a-z]+)$`),
+    fr: new RegExp(`^${S} (n'est pas|est) (?!(?:${OWN_FR})$)([a-zà-ÿ ]+)$`),
+    run: (d, label, not, state) =>
+      d.expectProperty(label, key(state), String(!(not === "not " || not === "n'est pas"))),
   },
   { kind: "Then", en: "{string} is disabled", fr: "{string} est désactivé/désactivée", run: (d, label) => d.expectDisabled(label, true) },
   { kind: "Then", en: "{string} is enabled", fr: "{string} est activé/activée", run: (d, label) => d.expectDisabled(label, false) },

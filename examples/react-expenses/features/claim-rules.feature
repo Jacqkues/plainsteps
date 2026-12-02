@@ -16,7 +16,7 @@ Feature: What every claim needs
     And I set "Amount" to "30"
     And I press "Submit expense"
     Then I see "A receipt is required above 25 €."
-    When I attach "ink.pdf" to "Attach receipt"
+    When I attach "ink.pdf" to "Receipt"
     And I press "Submit expense"
     Then I see "Printer ink was approved automatically."
     And "Printer ink" is "Approved"

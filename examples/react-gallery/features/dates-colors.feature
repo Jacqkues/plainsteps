@@ -23,14 +23,14 @@ Feature: Dates, times and colors
 
   Scenario: Calendar
     Given I am on "/#calendar"
-    When I set "October 2026" to "2026-10-20"
-    Then the value of "October 2026" is "2026-10-20"
+    When I set "Meeting day" to "2026-10-20"
+    Then "Meeting day" is "2026-10-20"
 
   @bridge
   Scenario: Calendar, straight to a month
     Given I am on "/#calendar"
-    When I set the month of "October 2026" to "2027-01"
-    Then the month of "January 2027" is "2027-01"
+    When I set the month of "Meeting day" to "2027-01"
+    Then I see "January 2027"
 
   Scenario: Color picker
     Given I am on "/#color-picker"

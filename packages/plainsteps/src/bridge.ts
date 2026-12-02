@@ -35,6 +35,14 @@ const INTENTS: Record<string, string[]> = {
 /** Actions that never set a component's value, so they don't count when looking for the one that does. */
 const NOT_A_VALUE = new Set(["press", "setOpen", "open", "close", "toggle", "clear", "setQuery", "expect", "setHighlighted"])
 
+/** A two-panel split, read as its first panel's share and set from it. */
+function splitOf(component: Component) {
+  const layout = component.layout
+  if (!Array.isArray(layout) || layout.length !== 2 || !component.actions?.includes("setLayout")) return null
+  const total = layout[0] + layout[1]
+  return { value: layout[0] as number, set: (first: number) => [first, total - first] }
+}
+
 const normalize = (text: unknown) =>
   String(text).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim()
 
@@ -156,8 +164,15 @@ export class BridgeDriver implements Driver {
   }
 
   /** Sets a value through the component's own action, with an item's value when it lists items. */
-  private async setValue(label: string, value: string) {
+  private async setValue(label: string, value: string, typed = false) {
     const component = await this.describe(label)
+    // Typing in a list's search box, like a command palette's, searches it: what a person types
+    // there is the query, not a choice.
+    if (typed && component && "query" in component && component.actions?.includes("setQuery"))
+      return this.one(component.ref, "setQuery", value)
+    // A split reads as its first panel's share, as its handle's aria-valuenow does.
+    const split = component && splitOf(component)
+    if (split) return this.one(component.ref, "setLayout", split.set(Number(value)))
     const action = component && this.valueAction(component)
     if (!component || action === "setValue" || !action) return this.one(label, "setValue", value)
     const items = await this.items(component)
@@ -229,7 +244,7 @@ export class BridgeDriver implements Driver {
   // ── Values ────────────────────────────────────────────────────────────────
 
   type(label: string, text: string) {
-    return this.setValue(label, text)
+    return this.setValue(label, text, true)
   }
 
   choose(label: string, option: string) {
@@ -331,7 +346,17 @@ export class BridgeDriver implements Driver {
     // beta.20 then presses `undefined`. Name the component holding the button instead.
     const holder = (await this.components()).find((c) => c.buttons?.some((b) => same(b, name)))
     if (holder) return this.one(holder.ref, "press", name)
-    return this.one(name, "press")
+    try {
+      return await this.one(name, "press")
+    } catch (error) {
+      // A part that flips its component, like a password field's "Show password": the bridge
+      // names the component and has nothing to press, so take the one toggle it declares.
+      const ref = String((error as Error).message).match(/ (c\d+) has nothing to press/)?.[1]
+      const owner = ref && (await this.byRef(ref))
+      const toggles = owner ? (owner.actions ?? []).filter((a) => /^toggle[A-Z]/.test(a)) : []
+      if (owner && toggles.length === 1) return this.one(owner.ref, toggles[0])
+      throw error
+    }
   }
 
   pressOn(row: string, button: string) {
@@ -380,6 +405,11 @@ export class BridgeDriver implements Driver {
    */
   expectValue(label: string, value: string) {
     return this.eventually(async () => {
+      const split = await this.describe(label).then((c) => c && splitOf(c))
+      if (split) {
+        if (split.value !== Number(value)) throw new Error(`agent bridge: "${label}" is at ${split.value}, not ${value}.`)
+        return
+      }
       try {
         return await this.one(label, "expect", parseArg(value))
       } catch (error) {
@@ -408,6 +438,17 @@ export class BridgeDriver implements Driver {
     const list = Array.isArray(component.value) ? component.value : [component.value]
     if (list.some((v) => v && typeof v === "object")) return items.map((i) => i.label)
     return list
+  }
+
+  /** "Website" is empty: no text, no choice, no file. A secret that was filled reads as filled. */
+  expectEmpty(label: string, empty: boolean) {
+    return this.eventually(async () => {
+      const component = await this.mustDescribe(label)
+      const value = component.value
+      const isEmpty = value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)
+      if (isEmpty !== empty)
+        throw new Error(`agent bridge: "${label}" is ${isEmpty ? "empty" : `"${formatValue(value)}"`}.`)
+    })
   }
 
   /** "I see "Billing" in …" for lists, tokens and tags: one value among several. */

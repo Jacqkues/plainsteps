@@ -40,9 +40,13 @@ Feature: Choices
     When I check all in "Email me about"
     Then "Email me about" includes "New sign-ins"
 
-  Scenario: Command palette
+  Scenario: Command palette, searching
     Given I am on "/#command"
-    When I set the query of "Search commands" to "calc"
-    Then the query of "Search commands" is "calc"
+    When I type "calc" in "Search commands"
+    Then I see "Calculator"
+    And I don't see "Billing"
+
+  Scenario: Command palette, choosing
+    Given I am on "/#command"
     When I choose "Profile" in "Search commands"
     Then "Search commands" is "Profile"

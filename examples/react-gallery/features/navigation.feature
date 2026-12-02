@@ -42,10 +42,11 @@ Feature: Tabs, sections and pages
     When I go to the next slide of "Featured"
     Then the page of "Featured" is "2"
 
+  # UI SDK's example has no play button, so a person can't start it: only the bridge can.
   @bridge
   Scenario: Carousel that plays
     Given I am on "/#carousel"
     When I play "Featured"
-    Then the playing of "Featured" is "true"
+    Then "Featured" is playing
     When I pause "Featured"
-    Then the playing of "Featured" is "false"
+    Then "Featured" is not playing

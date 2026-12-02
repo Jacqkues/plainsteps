@@ -15,7 +15,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
 function Example() {
   return (
-    <Calendar defaultValue="2026-10-16">
+    <Calendar defaultValue="2026-10-16" aria-label="Meeting day">
       <div data-slot="row">
         <CalendarPrevious data-variant="ghost">
           <ChevronLeftIcon aria-hidden="true" />

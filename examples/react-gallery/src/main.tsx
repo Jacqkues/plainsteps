@@ -13,8 +13,8 @@ const names = Object.keys(demos).map((file) => file.slice("./demos/".length, -".
 
 if (import.meta.env.DEV) exposeAgent()
 
-// ?slow gives panels and popups the 400 ms transitions a real app has, to test steps against them.
-if (new URLSearchParams(location.search).has("slow")) {
+// @slow scenarios (or ?slow) give panels and popups the 400 ms transitions a real app has.
+if ((window as { __slow?: boolean }).__slow || new URLSearchParams(location.search).has("slow")) {
   const style = document.createElement("style")
   style.textContent = `
     [role="tabpanel"], [role="dialog"], [data-slot="accordion-panel"], [data-accordion-panel] {

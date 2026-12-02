@@ -66,6 +66,11 @@ export class Behaviors {
       .catch(() => false)
   }
 
+  /** A component's element by its label, through the bridge and elementOf. */
+  async element(label: string): Promise<Locator> {
+    return this.root((await this.bridge.component(label)).ref)
+  }
+
   /** Sets one state key, like a ticket counter's count, by pressing and moving its parts. */
   async setState(label: string, key: string, value: unknown) {
     const component = await this.bridge.component(label)

@@ -14,9 +14,11 @@ Feature: Files, tokens, panels and images
 
   Scenario: Resizable panels
     Given I am on "/#resizable"
-    When I set the layout of "Resize editor" to "30, 70"
-    Then the layout of "Resize editor" is "30, 70"
+    When I set "Resize editor" to "30"
+    Then "Resize editor" is "30"
 
+  # UI SDK's example has no button to rotate or zoom, so these are actions a person can't take
+  # here. When a spec can only be written with "I call", the screen is missing a control.
   @bridge
   Scenario: Image cropper, through the escape hatch
     Given I am on "/#image-cropper"

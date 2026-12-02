@@ -203,8 +203,27 @@ export class RealDriver implements Driver {
       const start = new RegExp(`^${escape(splitPath(label).target)}\\b`)
       const loose = this.page.getByRole("button", { name: start }).or(this.page.getByRole("link", { name: start })).filter({ visible: true })
       if ((await loose.count()) === 1) return { el: loose, role: await roleOf(loose) }
+      const labelled = await this.labelledComponent(label)
+      if (labelled) return labelled
       throw missing
     }
+  }
+
+  /**
+   * A component named on an element with no role, like a calendar labelled on its root while its
+   * grid is named after the month: found through the bridge, then the one widget inside it.
+   */
+  private async labelledComponent(label: string): Promise<{ el: Locator; role: string } | null> {
+    if (label.includes(">") || !(await this.behaviors.available())) return null
+    const root = await this.behaviors.element(label).catch(() => null)
+    if (!root) return null
+    const own = await roleOf(root)
+    if ((ANY_ROLES as string[]).includes(own)) return { el: root, role: own }
+    for (const role of ANY_ROLES) {
+      const inside = root.getByRole(role).filter({ visible: true })
+      if ((await inside.count()) === 1) return { el: inside, role }
+    }
+    return null
   }
 
   private async valueOf(el: Locator, role: string): Promise<string> {
@@ -270,6 +289,13 @@ export class RealDriver implements Driver {
       case "slider":
       case "separator":
         return this.slide(el, Number(String(value).split(",")[0]))
+      case "combobox":
+        // A list's search box, like a command palette's: typing searches, it doesn't choose.
+        if ((await isInput(el)) && (await this.searches(label))) {
+          await el.fill(value)
+          return this.settle()
+        }
+        return this.pick(el, role, value)
       case "group": {
         if (await el.getByRole("spinbutton").count()) return typeSegments(el, value)
         const field = el.getByRole("textbox")
@@ -315,6 +341,13 @@ export class RealDriver implements Driver {
       if ((now < target) !== (after < target) && after !== target)
         throw new Error(`real browser: "${await accessibleName(el)}" steps from ${now} to ${after}, past ${target}.`)
     }
+  }
+
+  /** Whether the bridge reports a search for this component, like a command palette's query. */
+  private async searches(label: string) {
+    if (!(await this.behaviors.available())) return false
+    const component = await this.bridge.component(label).catch(() => null)
+    return !!component && "query" in component && !!component.actions?.includes("setQuery")
   }
 
   /** Picks one choice in a combobox, list, radio group, tab list, tree or table. */
@@ -415,7 +448,22 @@ export class RealDriver implements Driver {
 
   /** Clicks the button that opens the file chooser and picks a small file. */
   async attach(label: string, fileName: string) {
-    const button = await this.find(label, this.button)
+    // By its button, "Attach receipt", or by the name of the field's file list, "Receipt": the
+    // button nearest to that list then, as a person sees it beside the files.
+    const button = await this.find(label, this.button).catch(async (missing) => {
+      // An empty file list takes no room on screen, so it may not be visible yet.
+      const area = this.page.locator(`[aria-label="${label.replace(/"/g, '\\"')}"]`)
+      if ((await area.count()) !== 1) throw missing
+      const id = await area.evaluate((el) => {
+        for (let at = el.parentElement; at; at = at.parentElement) {
+          const near = at.querySelector("button")
+          if (near) return near.setAttribute("data-plainsteps-attach", ""), true
+        }
+        return false
+      })
+      if (!id) throw missing
+      return this.page.locator("[data-plainsteps-attach]").first()
+    })
     const chooser = this.page.waitForEvent("filechooser", { timeout: this.timeout })
     await button.click()
     await (await chooser).setFiles({
@@ -626,6 +674,16 @@ export class RealDriver implements Driver {
       .toBe(true)
       .catch(async () => {
         throw new Error(`real browser: "${label}" (${role}) is "${await this.valueOf(el, role)}", not "${value}".`)
+      })
+  }
+
+  async expectEmpty(label: string, empty: boolean) {
+    const { el, role } = await this.named(label)
+    await expect
+      .poll(async () => (await this.valueOf(el, role)).trim() === "", { timeout: this.timeout })
+      .toBe(empty)
+      .catch(async () => {
+        throw new Error(`real browser: "${label}" is ${empty ? `"${await this.valueOf(el, role)}"` : "empty"}.`)
       })
   }
 

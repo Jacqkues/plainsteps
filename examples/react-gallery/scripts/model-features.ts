@@ -19,6 +19,10 @@ function state(text: string): Record<string, unknown> {
   return out
 }
 
+/** "I open "Share"", "I press "Done"" → `open "Share", press "Done"`: the steps, as a title. */
+const title = (steps: { action: string; args: unknown[] }[]) =>
+  steps.map((s) => whenStep(s.action, s.args).replace(/^I /, "")).join(", ")
+
 mkdirSync("features/model", { recursive: true })
 let total = 0
 for (const model of models) {
@@ -26,10 +30,10 @@ for (const model of models) {
   const behaviours = simulate({ ...model, traces: count, depth: 7, seed }).filter((b) => b.length)
   const scenarios = behaviours.map((steps, n) =>
     [
-      `  ${model.tag}`,
-      `  Scenario: ${name}, behaviour ${n + 1}: ${steps.map((s) => `${s.action}(${s.args.join(", ")})`).join(", ")}`,
       // Every other behaviour runs with 400 ms transitions, as a real app animates.
-      `    Given I am on "${n % 2 ? model.page.replace("/#", "/?slow#") : model.page}"`,
+      `  ${model.tag}${n % 2 ? " @slow" : ""}`,
+      `  Scenario: ${name} ${n + 1}: ${title(steps)}`,
+      `    Given I am on "${model.page}"`,
       ...steps.flatMap((step) => [
         `    When ${whenStep(step.action, step.args)}`,
         ...model.then(state(step.state)).map((t, i) => `    ${i ? "And" : "Then"} ${t}`),

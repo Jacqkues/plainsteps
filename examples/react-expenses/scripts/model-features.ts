@@ -33,8 +33,18 @@ function label(e: Slot): string {
   return e.status[0].toUpperCase() + e.status.slice(1)
 }
 
+const verb: Record<string, string> = { Submit: "submits", Approve: "approves", Reject: "rejects", Pay: "pays" }
+/** "Marc approves Conference in London, Léa submits Expense 6": the behaviour, as a title. */
+const title = (steps: SimulatedStep[]) =>
+  steps
+    .map((s) => {
+      const [p, i] = s.args as [string, number]
+      return `${names[p].split(" ")[0]} ${verb[s.action] ?? s.action} ${description(i)}`
+    })
+    .join(", ")
+
 function scenario(steps: SimulatedStep[], n: number): string {
-  const lines = [`  Scenario: Behaviour ${n} of the model, ${steps.map((s) => s.action).join(", ")}`, `    Given I am on "/"`]
+  const lines = [`  Scenario: Behaviour ${n}: ${title(steps)}`, `    Given I am on "/"`]
   let me = "lea"
   const as = (p: string) => {
     if (p !== me) lines.push(`    When I choose "${signIn[p]}" in "Signed in as"`)
@@ -50,7 +60,7 @@ function scenario(steps: SimulatedStep[], n: number): string {
         `    And I choose "Other" in "Category"`,
         `    And I set "Date" to "2026-11-25"`,
         `    And I set "Amount" to "${amount[b]}"`,
-        `    And I attach "receipt.pdf" to "Attach receipt"`,
+        `    And I attach "receipt.pdf" to "Receipt"`,
         `    And I press "Submit expense"`,
       )
     if (step.action === "Approve") lines.push(`    When I press "Approve" on "${what}"`)
@@ -63,7 +73,8 @@ function scenario(steps: SimulatedStep[], n: number): string {
       )
     lines.push(`    Then "${what}" is "${label(slots(step.state)[i - 1])}"`)
   }
-  return lines.join("\n")
+  // A When right after another When reads as "And", as a person writes it.
+  return lines.map((line, k) => (/^    When /.test(line) && /^    (When|And) /.test(lines[k - 1] ?? "") ? line.replace("When ", "And ") : line)).join("\n")
 }
 
 const behaviours = simulate({ spec: "spec/Expenses.tla", traces, depth: 7, seed }).filter((b) => b.length)

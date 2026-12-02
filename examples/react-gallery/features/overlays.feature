@@ -22,6 +22,7 @@ Feature: Dialogs, popovers and menus
     When I open "Open Drawer"
     Then "Move goal" is open
 
+  # A drawer's snap points are where a person drags it to; plainsteps doesn't drag yet.
   @bridge
   Scenario: Drawer and its snap points
     Given I am on "/#drawer"

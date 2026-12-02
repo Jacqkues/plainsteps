@@ -110,22 +110,22 @@ Write a component's name as its label. When two components share a label, put th
 | Step                                                         | Français                                              | Through the bridge                                |
 | ------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------- |
 | `I am on "/settings"`                                        | `je suis sur "/settings"`                             | navigation                                        |
-| `I type "Atlas" in "Project name"`                           | `je saisis "Atlas" dans "Project name"`               | `setValue`                                        |
-| `I set "Volume" to "40"`                                     | `je règle "Volume" sur "40"`                          | `setValue`: numbers, dates, times, colors         |
+| `I type "Atlas" in "Project name"`                           | `je saisis "Atlas" dans "Project name"`               | `setValue`, or `setQuery` in a list's search box  |
+| `I set "Volume" to "40"`                                     | `je règle "Volume" sur "40"`                          | `setValue`: numbers, dates, times, colors; a split's first panel |
 | `I choose "Private" in "Visibility"`                         | `je choisis "Private" dans "Visibility"`              | `setValue`, by the item's label                   |
 | `I also choose "Billing" in "Email me about"`                | `je choisis aussi … dans …`                           | `setValue` with one more item                     |
 | `I choose these in "Email me about":` + a table              | `je choisis ceux-ci dans … :`                         | `setValue` with a list                            |
 | `I set the page of "Pagination" to "4"`                      | `je règle la page de … sur …`                         | `setPage`, `setMonth`, `setLayout`, `setQuery`…   |
 | `I clear "Search"`                                           | `je vide …`                                           | `clear`                                           |
 | `I insert "hello" in "Message"`                              | `j'insère … dans …`                                   | `insert`                                          |
-| `I attach "report.pdf" to "Browse Files"`                    | `je joins … à …`                                      | `addFiles`                                        |
+| `I attach "report.pdf" to "Receipt"`                         | `je joins … à …`                                      | `addFiles`, by the button or the file list's name |
 | `I remove the file "report.pdf" from "Browse Files"`         | `je retire le fichier … de …`                         | `removeFile`                                      |
 | `I check "Weekly digest"` / `I uncheck …`                    | `je coche …` / `je décoche …`                         | `setChecked`                                      |
 | `I check "Olives" in "Toppings"` / `I uncheck … in …`        | `je coche … dans …`                                   | the group's or tree's `setValue` / `setChecked`   |
 | `I check all in …` / `I uncheck all in …`                    | `je coche tout dans …`                                | `setAll`, `selectAll`, `clear`                    |
 | `I expand "src" in "Files"` / `I collapse … in …`            | `je déplie … dans …` / `je replie … dans …`           | `expand`, `collapse`                              |
 | `I expand all in …` / `I collapse all in …`                  | `je déplie tout dans …`                               | `expandAll`, `openAll`, `collapseAll`             |
-| `I press "Save"`                                             | `j'appuie sur "Save"`                                 | `press`, or `setPressed` on a toggle              |
+| `I press "Save"`                                             | `j'appuie sur "Save"`                                 | `press`, `setPressed` on a toggle, or a part's one toggle action, like `toggleVisible` for "Show password" |
 | `I press "Remove" on "Jane Doe"`                             | `j'appuie sur "Remove" pour "Jane Doe"`               | `press` on a row's button or a menu's item        |
 | `I open "Notifications > Email"` / `I close …`               | `j'ouvre …` / `je ferme …`                            | `open`, `close`, `setOpen`                        |
 | `I go to the next page of "Pagination"`                      | `je vais à la page suivante de …`                     | `next`, `previous`, `first`, `last`               |
@@ -134,6 +134,8 @@ Write a component's name as its label. When two components share a label, put th
 | `I play "Featured"` / `I pause …`                            | `je lance …` / `je mets en pause …`                   | `play`, `pause`                                   |
 | `I call "rotate" on "Photo"` (`with "90"`, `with "a" and "b"`) | `j'appelle … sur …` (`avec …`, `avec … et …`)      | any action the component declares                 |
 | `"Project name" is "Atlas"`                                  | `"Project name" vaut "Atlas"`                         | `expect`, then items' labels for lists            |
+| `"Website" is empty` / `is not empty`                        | `… est vide` / `n'est pas vide`                       | no text, choice or file; a filled secret isn't empty |
+| `"Featured" is playing` / `is not playing`                   | `… est en lecture` / `n'est pas en lecture`           | any true-or-false state in `snapshot()`           |
 | `"Toppings" includes "Olives"` / `does not include`          | `… contient …` / `ne contient pas …`                  | the value list, by value or label                 |
 | `"Weekly digest" is checked` / `is not checked`              | `… est coché` / `n'est pas coché`                     | `expect(true)` / `expect(false)`                  |
 | `"Bold" is pressed` / `is not pressed`                       | `… est enfoncé`                                       | `snapshot().pressed`                              |
@@ -146,7 +148,7 @@ Write a component's name as its label. When two components share a label, put th
 
 ## Every UI SDK component
 
-[`examples/react-gallery`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery) puts one of UI SDK's own examples per component on a page of its own, and [its features](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery/features) drive every one: **70 scenarios over 57 pages (54 components and 3 group variants). 69 run green through the bridge and 63 in a real browser.**
+[`examples/react-gallery`](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery) puts one of UI SDK's own examples per component on a page of its own, and [its features](https://github.com/Jacqkues/plainsteps/tree/main/examples/react-gallery/features) drive every one: **71 scenarios over 57 pages (54 components and 3 group variants). 70 run green through the bridge and 64 in a real browser.**
 
 | Component                                                    | Bridge | Real browser                                     |
 | ------------------------------------------------------------ | :----: | ------------------------------------------------ |
@@ -182,6 +184,26 @@ UI SDK is a library of behaviors: an app builds its own components with `defineP
 - **The mood picker ignored Up and Down.** `checkPattern` reported that the radio group's arrows only went left and right, where the APG pattern moves with all four.
 
 The real browser needs the app to call `exposeAgent()` from `plainsteps/expose`, which also hands over `elementOf`.
+
+## Specs a person can read
+
+A step says what a person does or sees, in the words on the screen: `I press "Show password"` and `"Password" is visible`, not the state behind them. The examples were reviewed for steps that read like code, and these were rewritten:
+
+| Before | After |
+| --- | --- |
+| `I call "moveCard" on "Sprint board" with "Fix login" and "done"` | `I move "Fix login" to "Done" in "Sprint board"` |
+| `I set the visible of "Password" to "true"` | `I press "Show password"`, then `"Password" is visible` |
+| `I set the query of "Search commands" to "calc"` | `I type "calc" in "Search commands"`, then `I see "Calculator"` |
+| `the playing of "Featured" is "true"` | `"Featured" is playing` |
+| `the layout of "Resize editor" is "30, 70"` | `"Resize editor" is "30"`, its handle's position |
+| `the value of "Verification code" is "[redacted]"` | `"Verification code" is not empty` |
+| `Then "Website" is ""` | `Then "Website" is empty` |
+| `I set "October 2026" to …`, a calendar named by its month | `I set "Meeting day" to …`, after giving it a label |
+| `I attach "receipt.pdf" to "Attach receipt"` | `I attach "receipt.pdf" to "Receipt"` |
+| `Scenario: Dialog, behaviour 1: Open(Share), Press(Done)` | `Scenario: Dialog 1: open "Share", press "Done"` |
+| `Given I am on "/?slow#dialog"` | a `@slow` tag on the scenario |
+
+When a spec can only be written with `I call`, the screen usually lacks a control. The gallery keeps three such scenarios, tagged `@bridge` with a comment: UI SDK's carousel example has no play button, its image cropper no rotate or zoom button, and a drawer's snap points need a drag.
 
 ## The example
 
@@ -226,7 +248,7 @@ The first run found two bugs in plainsteps that the hand-written scenarios had h
 - **Bridge mode.** `"Share" is open` failed once the dialog was open. The driver now remembers every name a component had during the scenario.
 - **Real mode.** The same check also failed, because a modal dialog hides its trigger from the accessibility tree. The driver now follows the trigger's `aria-controls` to the dialog.
 
-CI draws new behaviours on every run, and the seed in each feature's title replays a run. Every other behaviour runs with `?slow`, which gives panels the 400 ms transitions of a real app.
+CI draws new behaviours on every run, and the seed in each feature's title replays a run. Every other behaviour is tagged `@slow`, which gives panels the 400 ms transitions of a real app.
 
 plainsteps also has a model of its own: [`packages/plainsteps/spec/RealStep.tla`](https://github.com/Jacqkues/plainsteps/blob/main/packages/plainsteps/spec/RealStep.tla). It models how a When step and the following Then step run while the page animates. UI SDK keeps a leaving panel on screen with `data-ending-style` and may set that attribute a frame after React commits. The invariant is that a Then gives the verdict of the settled page: it never passes on a panel that is leaving. The model found two ways it could:
 
