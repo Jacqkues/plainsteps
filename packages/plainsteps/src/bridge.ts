@@ -64,6 +64,12 @@ export class BridgeDriver implements Driver {
           `plainsteps: no agent bridge on ${path}. Call exposeAgent() from "plainsteps/expose" in your app.`,
         )
       })
+    // An app that loads its data before it renders, like a router's loader, has no components
+    // yet: let its requests end, then wait for the first component, as a person waits for the page.
+    await this.page.waitForLoadState("networkidle").catch(() => {})
+    await this.page
+      .waitForFunction((name) => (window as any)[name].snapshot().length > 0, AGENT_GLOBAL, { timeout: this.timeout })
+      .catch(() => {})
   }
 
   // ── Talking to the bridge ─────────────────────────────────────────────────

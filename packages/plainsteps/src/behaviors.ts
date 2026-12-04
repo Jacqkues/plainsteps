@@ -20,6 +20,8 @@ const META = new Set([
   "note", "source", "confirm", "offPage", "pending", "error", "disabled",
 ])
 const MAX_GESTURES = 40
+// How long a gesture may take to show, for a component that waits for the app's data.
+const SETTLE_AFTER_GESTURE_MS = 1000
 
 /**
  * A component an app builds with definePrimitive has no ARIA pattern plainsteps knows, but it is
@@ -184,7 +186,7 @@ export class Behaviors {
       await this.apply(ref, next)
       tried.push(next.key ? `${next.key} on "${next.name}"` : `"${next.name}"`)
       const before = state
-      state = await this.state(ref)
+      state = await this.stateAfter(ref, before)
       if (numeric && typeof before[only] === "number" && typeof state[only] === "number" && state[only] !== before[only])
         step.set(next.id, (state[only] as number) - (before[only] as number))
       if (process.env.PLAINSTEPS_DEBUG) console.log(`[reach] ${here} --${next.id}--> ${keyOf(state)} (cost ${cost(next, state)})`)
@@ -263,6 +265,20 @@ export class Behaviors {
         // A roving group takes keys on its one tab stop.
         if ((await el.getAttribute("tabindex")) !== "-1") await add(role, el, index, true)
     return out
+  }
+
+  /**
+   * The state once a gesture has had its effect. A controlled component may only change when the
+   * app's request answers, like a page of results: wait for that a little, as a person would.
+   */
+  private async stateAfter(ref: string, before: State) {
+    const deadline = Date.now() + SETTLE_AFTER_GESTURE_MS
+    let state = await this.state(ref)
+    while (JSON.stringify(state) === JSON.stringify(before) && Date.now() < deadline) {
+      await this.page.waitForTimeout(50)
+      state = await this.state(ref)
+    }
+    return state
   }
 
   private async apply(ref: string, gesture: Gesture) {
