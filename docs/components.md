@@ -63,7 +63,7 @@ When a spec can only be written with `I call`, the screen usually lacks a contro
 
 ## Notes on the drivers
 
-- In beta.20, pressing a dialog's button by its text alone (`I press "Remove"`) makes the bridge press `undefined`. plainsteps finds the open component that holds the button and names it in the call.
+- From beta.20 to beta.24, pressing a dialog's button by its text alone (`I press "Remove"`) makes the bridge press `undefined`. plainsteps finds the open component that holds the button and names it in the call.
 - In `real` mode, the bridge's behaviour is copied with Playwright and ARIA: roles and accessible names, `aria-expanded`, `aria-pressed`, `aria-valuenow`, arrow keys, the file chooser. A hover card's trigger has no ARIA state, so `is open` reads UI SDK's `data-open` there. Where no ARIA pattern fits, it goes through the component's parts, which needs the bridge.
 - That search through a component's parts tries at most 40 gestures, and only the component's own parts. A change a person makes by dragging, or through a part rendered outside the component's element, isn't reachable that way yet.
 - `I see` reads the page's text in both modes, because plain text isn't a component.

@@ -148,7 +148,7 @@ pnpm test   # builds the package, runs every example in both modes
 
 ## Limits
 
-- UI SDK is in beta. plainsteps is tested against `@ui-sdk/core@0.1.0-beta.20`.
+- UI SDK is in beta. plainsteps is tested against `@ui-sdk/core@0.1.0-beta.24`.
 - In a real browser, a change a person makes by dragging isn't reachable yet: tag the scenario `@bridge`.
 - A state no ARIA attribute shows, like a counter's count, is read from the bridge in both modes.
 

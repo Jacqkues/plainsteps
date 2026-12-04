@@ -49,7 +49,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.4",
-    "@ui-sdk/core": "0.1.0-beta.20",
+    "@ui-sdk/core": "0.1.0-beta.24",
     "everystate": "0.4.3",
     "playwright-bdd": "^9.2.1",
     "typescript": "^5.9.0"

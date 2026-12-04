@@ -343,7 +343,7 @@ export class BridgeDriver implements Driver {
     if (component?.actions?.includes("setPressed")) return this.one(component.ref, "setPressed", !component.pressed)
 
     // A dialog's button by its text alone should resolve (rule 5 of the bridge's lookup), but
-    // beta.20 then presses `undefined`. Name the component holding the button instead.
+    // beta.20 to beta.24 then press `undefined`. Name the component holding the button instead.
     const holder = (await this.components()).find((c) => c.buttons?.some((b) => same(b, name)))
     if (holder) return this.one(holder.ref, "press", name)
     try {
