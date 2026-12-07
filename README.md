@@ -126,6 +126,21 @@ Name a component by its label. When two share a label, put the place first: `"Em
 
 Tag a scenario `@bridge` when a person can't do it on that screen, `@real` when the bridge can't see the markup (a plain `<button>`), and run both modes to find these.
 
+## A scenario's data
+
+A scenario says what data there is, in Given tables, and starts from nothing else:
+
+```gherkin
+Given the notes:
+  | title     |
+  | Groceries |
+And 9 more notes
+And I am signed in as "Alice"
+And I am on "/"
+```
+
+The app writes an adapter that puts the data in place, one per place the spec runs: a fake back in the page, or the real back's test routes. Pick it per Playwright project with `plainstepsData`. plainsteps sets it up before each scenario, cleans up after, and refuses data declared after the page opened. See [docs/data.md](docs/data.md).
+
 ## Components built from UI SDK's behaviors
 
 A component your app builds with `definePrimitive` works with the same steps as UI SDK's own. Through the bridge, a step takes the action the component declares for it: `I choose` calls a mood picker's `pick`, `I increase` a counter's `add`. In a real browser, plainsteps finds the component with UI SDK's `elementOf` and reaches the state the step asks for by clicking and pressing keys on its parts, reading the state after each move. Writing specs for four such components found two bugs the bridge alone missed. See [docs/components.md](docs/components.md).
@@ -139,6 +154,7 @@ plainsteps works with [everystate](https://github.com/mattzcarey/everystate), a 
 - [`react-settings`](examples/react-settings): UI SDK's benchmark screen, the scenario above.
 - [`react-gallery`](examples/react-gallery): one page per UI SDK component, 71 scenarios, plus four components built with `definePrimitive`.
 - [`react-expenses`](examples/react-expenses): an expense app with real business rules and a TLA+ model.
+- [`react-notes`](examples/react-notes): notes loaded from an API, over data each scenario declares, run over a fake back and over a real one.
 
 ```sh
 pnpm install

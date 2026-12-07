@@ -5,12 +5,14 @@ import { parseArg, type AllVerb, type Driver, type Mode, type MoveVerb } from ".
 import { RealDriver } from "./real.js"
 import { AGENT_GLOBAL, TRACE_GLOBAL } from "./constants.js"
 import { ACTIONS, conformance, type Model, type Observation } from "./model.js"
+import { loadAdapter, newMarker, ScenarioData, tableRows, type DataAdapter, type Row } from "./data.js"
 
 export { BridgeDriver } from "./bridge.js"
 export { RealDriver } from "./real.js"
 export { AGENT_GLOBAL, TRACE_GLOBAL } from "./constants.js"
 export { conformance, simulate, whenStep, type Model, type Observation, type SimulatedStep } from "./model.js"
 export { NotInRealMode, type AllVerb, type Driver, type Mode, type MoveVerb } from "./driver.js"
+export { defineData, ScenarioData, type DataAdapter, type DataContext, type Row } from "./data.js"
 
 export type PlainstepsFixtures = {
   /** `bridge` (default) drives the UI SDK agent bridge, `real` drives the browser like a person. */
@@ -25,6 +27,14 @@ export type PlainstepsFixtures = {
    */
   plainstepsModel: Model | Model[] | undefined
   plainstepsConformance: void
+  /**
+   * How a scenario's Given tables become data: a `defineData` adapter, or the path of a module
+   * whose default export is one, from the folder of playwright.config.ts. Set it per project to
+   * run the same .feature over a fake back and over the real one.
+   */
+  plainstepsData: DataAdapter | string | undefined
+  /** @internal This scenario's data: what the Given steps call, set up before them, cleaned after. */
+  plainstepsScenario: ScenarioData
   /** @internal The models that apply to this scenario, and the steps plainsteps recorded for them. */
   plainstepsRun: { model: Model; trace: Observation[] }[]
 }
@@ -41,9 +51,32 @@ export const test = base.extend<PlainstepsFixtures>({
     const applies = (m: Model) => !m.tag || testInfo.tags.includes(m.tag)
     await use(models.filter(applies).map((model) => ({ model, trace: [] })))
   },
-  plainsteps: async ({ page, plainstepsMode, plainstepsTimeout, plainstepsRun }, use) => {
+  plainstepsData: [undefined, { option: true }],
+  plainstepsScenario: [
+    async ({ page, request, baseURL, plainstepsData }, use, testInfo) => {
+      const adapter = await loadAdapter(plainstepsData, testInfo)
+      const scenario = new ScenarioData(adapter, { page, request, baseURL, marker: newMarker(), testInfo, state: {} })
+      await scenario.setup()
+      await use(scenario)
+      try {
+        await scenario.cleanup()
+      } catch (error) {
+        // A scenario that failed already says why: its cleanup's failure must not hide it.
+        if (testInfo.status === testInfo.expectedStatus) throw error
+        console.warn(`plainsteps: cleanup after a failed scenario failed too: ${error}`)
+      }
+    },
+    { auto: true },
+  ],
+  plainsteps: async ({ page, plainstepsMode, plainstepsTimeout, plainstepsRun, plainstepsScenario }, use) => {
     const driver: Driver =
       plainstepsMode === "real" ? new RealDriver(page, plainstepsTimeout) : new BridgeDriver(page, plainstepsTimeout)
+    // Once a page is open, it has loaded its data: a Given table after this is too late.
+    const goto = driver.goto.bind(driver)
+    driver.goto = (path) => {
+      plainstepsScenario.pageLoaded()
+      return goto(path)
+    }
     const recorded = plainstepsRun.filter((run) => run.model.observe)
     await use(recorded.length ? recording(driver, page, recorded) : driver)
   },
@@ -240,7 +273,40 @@ export const steps: StepDefinition[] = [
   { kind: "Then", en: "I don't see {string}", fr: "je ne vois pas {string}", run: (d, text) => d.see(text, false) },
 ]
 
-type Handler = (fixtures: { plainsteps: Driver }, ...args: any[]) => Promise<void>
+/** The Given steps that put a scenario's data in place, through the app's adapter (`defineData`). */
+export type DataStepDefinition = {
+  en: RegExp
+  fr: RegExp
+  run: (data: ScenarioData, step: string, ...args: any[]) => Promise<void>
+}
+
+type Table = { hashes(): Row[] }
+// A kind is what the spec calls the data, as the adapter's tables name it: "conversations", "notes de frais".
+const KIND_EN = "([a-z][a-z' -]*?)"
+const KIND_FR = "([a-zà-ÿ][a-zà-ÿ' -]*?)"
+// Before the colon, a comment the step ignores: "the orders, newest first:".
+const COMMENT = "(?:, [^:]*)?"
+const COLON_FR = "[ \u00a0]?:"
+
+export const dataSteps: DataStepDefinition[] = [
+  {
+    en: new RegExp(`^the ${KIND_EN}${COMMENT}:$`),
+    fr: new RegExp(`^les ${KIND_FR}${COMMENT}${COLON_FR}$`),
+    run: (data, step, kind: string, table: Table) => data.table(kind, tableRows(table), step),
+  },
+  {
+    en: new RegExp(`^(\\d+) more ${KIND_EN}$`),
+    fr: new RegExp(`^(\\d+) autres ${KIND_FR}$`),
+    run: (data, step, count: string, kind: string) => data.more(kind, Number(count), step),
+  },
+  {
+    en: new RegExp(`^I am signed in as ${S}$`),
+    fr: new RegExp(`^je suis connectée? en tant que ${S}$`),
+    run: (data, step, account: string) => data.login(account, step),
+  },
+]
+
+type Handler = (fixtures: any, ...args: any[]) => Promise<void>
 type StepFn = (pattern: Pattern, fn: Handler) => unknown
 type Bdd = Record<Kind, StepFn>
 
@@ -262,5 +328,15 @@ export function registerSteps(bdd: Bdd) {
     ]
     bdd[step.kind](step.en, handlers[arity])
     bdd[step.kind](step.fr, handlers[arity])
+  }
+  // Cucumber checks arity here too: one capture (the account), or two (a table or a count).
+  for (const step of dataSteps) {
+    const handler: Handler =
+      step.run.length === 3
+        ? ({ plainstepsScenario, $step }, a) => step.run(plainstepsScenario, $step.title, a)
+        : ({ plainstepsScenario, $step }, a, b) => step.run(plainstepsScenario, $step.title, a, b)
+    for (const pattern of [step.en, step.fr]) {
+      bdd.Given(pattern, handler)
+    }
   }
 }

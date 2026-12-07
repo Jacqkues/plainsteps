@@ -1,6 +1,6 @@
 ---
 name: plainsteps
-description: Write and run Gherkin specs for apps built with UI SDK, its components or ones built from its behaviors with definePrimitive, using plainsteps' universal steps, in both the agent-bridge and real-browser modes. Use when adding or changing a feature in a UI SDK app (React, Vue, Svelte, Solid or Web Components), when asked for acceptance tests, BDD scenarios or .feature files, when a plainsteps scenario fails, or when setting plainsteps up in a project.
+description: Write and run Gherkin specs for apps built with UI SDK, its components or ones built from its behaviors with definePrimitive, using plainsteps' universal steps, in both the agent-bridge and real-browser modes. Use when adding or changing a feature in a UI SDK app (React, Vue, Svelte, Solid or Web Components), when asked for acceptance tests, BDD scenarios, non-regression tests or .feature files, before rewriting or migrating a page, when a scenario needs data from an API, when a plainsteps scenario fails, or when setting plainsteps up in a project.
 ---
 
 # plainsteps
@@ -10,7 +10,7 @@ plainsteps is a library of Gherkin steps for apps built with [UI SDK](https://gi
 - `bridge`: through UI SDK's agent bridge, the way an AI agent drives the UI.
 - `real`: in a real browser, with clicks, keys and accessible names, the way a person does.
 
-You only compose the steps below. Never write step definitions, selectors or Playwright code for a scenario: a step you write yourself can check nothing and still pass.
+You only compose the steps below. Never write step definitions, selectors or Playwright code for a scenario: a step you write yourself can check nothing and still pass. The one thing you write besides `.feature` files is a data adapter (see *A scenario's data*): it puts data in place and checks nothing.
 
 ## Set it up
 
@@ -61,6 +61,7 @@ Write the spec before the code when you add a feature: it fails red first, then 
 - **Use `Scenario Outline` with `Examples`** for rules over several values, like rates or caps.
 - **Tags:** `@bridge` for a scenario a person can't do on that screen (a drag, or an action with no control), `@real` for one the bridge can't see (a plain `<button>` that isn't a UI SDK component).
 - **Give components accessible names.** If a component has no label, or is named after something that changes (a calendar named by its month), add an `aria-label` or a field label in the app rather than writing around it.
+- **Put the data in the scenario.** A total, a list or a signed-in user comes from a Given table in the spec, never from a fixture file or what a test account happens to hold.
 - In French, start the file with `# language: fr` and use the French steps.
 
 ## The steps
@@ -123,7 +124,35 @@ Write the spec before the code when you add a feature: it fails red first, then 
 | `{s} follows the {s} pattern` (listbox, menu, tabs, radio group, tree, dialog, combobox, slider, switch, checkbox…) | `{s} suit le modèle {s}` |
 | `I see {s}` / `I don't see {s}` | `je vois {s}` / `je ne vois pas {s}` |
 
-To list the steps from code: `import { steps } from "plainsteps"`.
+To list the steps from code: `import { steps, dataSteps } from "plainsteps"`.
+
+## A scenario's data
+
+When the page loads data from an API, each scenario declares it and starts from nothing else:
+
+| English | Français | Notes |
+| --- | --- | --- |
+| `the <kind>:` + a table | `les <kind> :` + a table | one row per item, columns as the adapter reads them; `the <kind>, newest first:` adds a comment |
+| `8 more <kind>` | `8 autres <kind>` | 8 items the adapter names itself (rows holding only `#`, 1 to 8) |
+| `I am signed in as {s}` | `je suis connecté(e) en tant que {s}` | |
+
+- **Data and sign-in come before `I am on`.** The page loads its data when it opens; plainsteps refuses a table after that.
+- **Shared data goes in the `Background`**, what only one scenario needs in that scenario. Say only what the scenario's `Then` depends on.
+- **The adapter is the app's.** `defineData({ setup, tables, login, cleanup })` from `plainsteps`, as the default export of a module, picked per Playwright project with `use: { plainstepsData: "./data/fake-back.ts" }`. `ctx` has `page`, `request`, `baseURL`, `state` and `marker`, unique to the scenario's run.
+- **A fake back** answers the app's API with `page.route`, matched by path (`url.pathname.startsWith("/api/")`, not `**/api/**`, which catches the app's modules too), from what the tables put in `ctx.state`. Answer an unknown call with an error that names it. Keep the app's real API client: fake the network, not the module.
+- **The real back** in a test environment: the tables call its test routes, rows carry `ctx.marker`, `cleanup` removes them. A shared test account isn't empty, so a total there counts everything it holds: use an account of its own, emptied in `setup`.
+- Both adapters read a table the same way: put that in one shared function.
+- The repository's [docs/data.md](https://github.com/Jacqkues/plainsteps/blob/main/docs/data.md) and `examples/react-notes` have a full example.
+
+## Protect a page before you rewrite it
+
+Non-regression in BDD: describe what a page does today, then change it under the same scenarios.
+
+1. **One `.feature` per page or journey**, named after what a person does there (`Find and tidy my conversations`), one scenario per behaviour: what it shows, each control, each rule (search, filters, pagination, rename, delete and its cancel).
+2. **Read the current page and its data calls** to list the behaviours. Write the data each one needs in its Given tables, and a fake-back adapter for the calls the page makes.
+3. **Run it against the current page.** What fails there is a finding, not something to write around: usually a control without an accessible name, sometimes a bug. Report both to the user. Making the old page testable (names, labels) is often the first change.
+4. **Rewrite the page.** The same scenarios must pass, in both modes. Change a scenario only when the user agrees the behaviour should change, and say so.
+5. **Keep the suite.** Over the fake back it runs on every change; over the real back, in a test environment, it catches what the fake can't.
 
 ## Run and read failures
 
